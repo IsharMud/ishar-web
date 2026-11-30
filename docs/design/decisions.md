@@ -2676,3 +2676,77 @@ Console itself. Specific calls:
 **Notes.** New component `.ac-track` (catalog updated). Verified against a
 local MariaDB with the game schema and the game's real queue drainer: save →
 queue row → game applies → page shows the staged track.
+
+## 2026-11-30 — Immortal Trials meet the Aspirant rank: what acceptance means, where rank lives, and how far the site models a trial
+
+**Problem.** The game turned the dead level-21 rank into **Aspirant**, the
+trial rank (ishar-mud#2017): 21 Aspirant · 22 Immortal · 23 Artisan ·
+24 Eternal · 25 Forger · 26 God. The site still said "Consort", described the
+trial as "Immortal (Trial)", and its review flow stopped dead at Accept —
+which, since the game opened the `imm` channel at level 21, now also has an
+immediate in-game effect nobody was told about (#187).
+
+**Decision.** Three calls, each with more than one reasonable answer.
+
+1. **The account tier keeps its numbers and its names; the site stops
+   calling it a rank.** `ImmortalLevel` is five values for the game's six
+   staff levels, and the game reads an account as `20 + immortal_level` — so
+   the `IMMORTAL = 1` that acceptance writes is level 21, Aspirant, not
+   Immortal. The game's enum and its web bridge share the values, so
+   renumbering or renaming here would only move the confusion. Instead the
+   enum's docstring states the off-by-one, and **a builder's rank is always
+   read from the character's `true_level`** (`apps/trials/standing.py`), never
+   stored on the application. The Aspirant → Immortal promotion is a `frob`;
+   the pages notice it on the next load. *Rejected:* a site-side "promoted"
+   flag — a second copy of a fact the game owns, wrong the first time someone
+   frobs without visiting the site.
+2. **Acceptance still writes the tier, and now says what that does.** The
+   confirm dialog, the reviewer note, the timeline entry and the applicant's
+   page all state it: from the next login every character on the account,
+   mortals included, is on staff chat; no character is raised and no zone is
+   granted. *Alternative worth knowing:* defer the write until setup is
+   confirmed, so staff chat opens with the rank rather than before it. Not
+   taken because the conversation that scopes the project is exactly what the
+   channel is for — but it is a one-line move into `start_trial` if staff chat
+   before rank proves unwelcome.
+3. **The site models the trial only as far as the game cannot.** After Accept
+   the review page becomes a checklist of the in-game commands (`frob … 21`,
+   `zcreate`, `zperm … grant`, later `frob … 22`), pre-filled and copyable.
+   The character step ticks itself from `true_level`; zone grants are
+   invisible to the site, so one staff verb — **Setup done** (`start_trial`) —
+   records them and starts a display-only four-week project clock
+   (`trial_started_at/by`, `project_due_at`), the same shape as the review
+   clock. No trial state machine, no "failed" state, no web-triggered frob:
+   the game is where a trial happens. Accepted-but-not-set-up applications
+   count toward the Portal badge and get a **Needs Setup** queue, so the
+   workflow can no longer stall silently.
+4. **A command target must be the applicant's own character.**
+   `character_name` is free text. The checklist fills it in only when it
+   matches a character on the applicant's account; otherwise it shows a
+   placeholder, a warning, and the account's real characters — a typo or a
+   borrowed name must not have staff frob someone else.
+5. **The veil holds on the public site by construction, not by a new rule.**
+   Who's Online and player profiles query the `Player` proxy, which excludes
+   `true_level >= MIN_IMMORTAL_LEVEL` (21) — every staff character, Aspirant
+   included. Nothing to add; the dead immortal branches in `who.html` are
+   removed so the template stops implying otherwise. The corollary is the
+   rule: **`MIN_IMMORTAL_LEVEL` is the veil's floor**, and a public surface
+   that lists characters goes through `Player`, never `PlayerBase`.
+   `PlayerBase.is_aspirant()` ("any staff character") replaces `is_consort()`
+   and is the predicate for hiding mortal-only detail; `is_immortal()` now
+   means proven Immortal or above.
+6. **The site does not pretend anyone was notified.** Nothing drains
+   `trial_sync_queue` yet (ishar-mud#2018). The dashboard carries a warn note
+   saying the queue and its badge are the only announcement, and drops it by
+   itself once any outbox row has been marked `done`. `start_trial` enqueues
+   nothing, so the outbox contract that worker is being built from is
+   unchanged.
+
+**Notes.** No new components — the checklist is `.ac-rows` with
+`.ac-row--done` and `.ac-copy`. The rank's rules live in one partial
+(`partials/trial_aspirant.html`) shared by the public page and the accepted
+applicant's page. Fixed in passing: the review queue's overdue-first ordering
+was never applied, because the comment-count annotation groups the query and
+Django then drops `Meta.ordering`. Open on the game side: there is no way,
+from the site or documented here, to *end* a trial that fails — the account
+keeps its tier (and staff chat) until someone lowers it in the game.

@@ -17,6 +17,7 @@ from apps.core.views.mixins import NeverCacheMixin
 
 from .. import services
 from ..models import OPEN_STATUSES, TrialApplication
+from ..standing import standing
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ class TrialApplicationView(LoginRequiredMixin, NeverCacheMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["timeline"] = self.object.comments.filter(is_internal=False)
+        if self.object.is_accepted():
+            context["standing"] = standing(self.object)
         return context
 
 

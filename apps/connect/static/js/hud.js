@@ -6541,7 +6541,7 @@
                       room_name: "The Temple Square", idle: 0, invis: 22, account: "aelwyn-acct" },
                     { name: "Boric", level: 15, label: "", room_vnum: 4188,
                       room_name: "A Muddy Track", idle: 90, invis: 0, account: "boric-acct" },
-                    { name: "Selra", level: 21, label: "Consort", room_vnum: 3054,
+                    { name: "Selra", level: 21, label: "Aspirant", room_vnum: 3054,
                       room_name: "The Bazaar", idle: 660, invis: 0,
                       snooping: "Boric", account: "selra-acct" }
                 ] }

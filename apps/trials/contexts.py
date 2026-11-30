@@ -1,10 +1,12 @@
 """Context processor: trial-application badges for the nav/portal pills."""
 from django.db import DatabaseError
+from django.db.models import Q
 
 
 def trials_badges(request):
     """
-    `TRIALS_PENDING`: applications under review (Eternal+ only — the count
+    `TRIALS_PENDING`: applications waiting on staff — under review, or
+    accepted with the in-game setup still to do (Eternal+ only — the count
     reveals staff-queue state). `TRIAL_ATTENTION`: the account has an
     application sent back for revision. Defensively zero if the trial tables
     aren't migrated yet.
@@ -17,7 +19,8 @@ def trials_badges(request):
         pending = 0
         if user.is_eternal():
             pending = TrialApplication.objects.filter(
-                status=TrialStatus.SUBMITTED,
+                Q(status=TrialStatus.SUBMITTED)
+                | Q(status=TrialStatus.ACCEPTED, trial_started_at__isnull=True),
             ).count()
         attention = TrialApplication.objects.filter(
             account=user, status=TrialStatus.NEEDS_REVISION,

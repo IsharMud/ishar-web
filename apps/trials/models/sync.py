@@ -20,8 +20,9 @@ Discord embed per row, then sets `done` (or `error` + `last_error`), stamping
 - rejected: {"reason"}
 - withdrawn: {}
 
-Until the daemon-side worker ships (tracked in ishar-mud), rows accumulate
-harmlessly as `pending` — the same rollout property the feedback queue had.
+Until the daemon-side worker ships (ishar-mud#2018), rows accumulate as
+`pending` and nobody is notified of anything: the review dashboard is the only
+place an application appears, and it says so while no row has ever been `done`.
 """
 from django.db import models
 

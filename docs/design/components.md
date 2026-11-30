@@ -273,7 +273,10 @@ line), and a right-aligned `__side` for pills/actions.
   </div>
 </div>
 ```
-Used: feedback dashboard. Status: **formalized.**
+A row can also be a checklist step: `.ac-row--done` when complete, the
+command in a `<code>` on the meta line, and an `.ac-copy` button
+(`data-copy="…"`) in `__side` (trial review detail).
+Used: feedback dashboard, trial review. Status: **formalized.**
 
 ### `.ac-empty` — empty state
 Dashed, centered, dim: icon + one sentence.

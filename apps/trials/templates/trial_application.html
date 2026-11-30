@@ -37,11 +37,86 @@
     </header>
 
 {% if application.is_accepted %}
+{% if standing.is_promoted %}
     <div class="ac-note ac-note--ok" role="status">
         {% bi "stars" %}
-        <span><strong>Accepted — welcome to the trial.</strong> Senior staff will
-        reach out to scope your first project. Log in to the game to get started.</span>
+        <span><strong>The veil has lifted — you now hold the rank of {{ standing.rank }}.</strong>
+        Your trial project is behind you. Senior staff will scope what comes next.</span>
     </div>
+{% else %}
+    <div class="ac-note ac-note--ok" role="status">
+        {% bi "stars" %}
+        <span><strong>Accepted — welcome to the trial.</strong>
+{% if application.needs_setup %}
+        A senior staff member still has to set your trial up in the game; nothing more is needed from you here.
+{% else %}
+        Your trial is set up in the game, and the project clock is running.
+{% endif %}
+        </span>
+    </div>
+
+    <div class="ac-panel">
+        <div class="ac-panel__h">{% bi "signpost-split" %} What happens next</div>
+        <div class="ac-rows mb-3">
+            <div class="ac-row ac-row--done">
+                <span class="ac-row__icon">{% bi "chat-dots" %}</span>
+                <div class="ac-row__main">
+                    <div class="ac-row__title">Staff chat is open to you</div>
+                    <div class="ac-row__meta">
+                        <span>From your next login, every character on your
+                        account — your mortals too — can hear and speak on the
+                        <code>imm</code> channel. It's staff talk: what's said
+                        there stays there.</span>
+                    </div>
+                </div>
+            </div>
+            <div class="ac-row{% if standing.is_raised %} ac-row--done{% endif %}">
+                <span class="ac-row__icon">{% bi "arrow-up-circle" %}</span>
+                <div class="ac-row__main">
+                    <div class="ac-row__title">Your character is raised to Aspirant</div>
+                    <div class="ac-row__meta">
+                        <span>A senior staff member does this by hand in the
+                        game, so it happens when one of them is next on.</span>
+                    </div>
+                </div>
+            </div>
+            <div class="ac-row{% if application.trial_started_at %} ac-row--done{% endif %}">
+                <span class="ac-row__icon">{% bi "map" %}</span>
+                <div class="ac-row__main">
+                    <div class="ac-row__title">You're granted a zone to build in</div>
+                    <div class="ac-row__meta">
+                        <span>Your project lives here until it goes live.
+                        The four-week clock starts once it's yours.</span>
+                    </div>
+                </div>
+{% if application.project_due_at %}
+                <div class="ac-row__side">
+                    <span class="ac-pill ac-pill--{% if application.is_project_overdue %}warn{% else %}muted{% endif %}" title="{{ application.project_due_at }}">{{ application.project_label }}</span>
+                </div>
+{% endif %}
+            </div>
+            <div class="ac-row">
+                <span class="ac-row__icon">{% bi "stars" %}</span>
+                <div class="ac-row__main">
+                    <div class="ac-row__title">Deliver the project, and the veil lifts</div>
+                    <div class="ac-row__meta">
+                        <span>Promotion to Immortal is the end of the trial.
+                        Four weeks is the aim, with leeway if you stay in
+                        touch — silence is the only thing that doesn't work.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="ac-label">Life as an Aspirant</div>
+{% include "partials/trial_aspirant.html" %}
+        <div class="ac-note mt-2" role="note">
+            {% bi "book" %}
+            <span>Once you're raised, read <code>help aspirant</code> and
+            <code>help ranks</code> in the game, then <code>help building</code>
+            for the build loop.</span>
+        </div>
+    </div>
+{% endif %}
 {% elif application.is_rejected %}
     <div class="ac-note ac-note--danger" role="status">
         {% bi "x-circle" %}

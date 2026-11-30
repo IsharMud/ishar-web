@@ -7,9 +7,13 @@ the `trial_sync_queue` outbox for the host daemon to replay (transactional
 outbox: the intent commits atomically with the state change). Internal staff
 comments never enqueue: the daemon posts to a channel applicants may read.
 
-Acceptance performs the site's first write to a game-owned `accounts` column:
-a guarded single-column UPDATE granting `immortal_level = IMMORTAL`, never a
-downgrade and never a full-row save.
+Acceptance performs the site's only write to a game-owned `accounts` column:
+a guarded single-column UPDATE raising `immortal_level` from none to its first
+tier, never a downgrade and never a full-row save. That tier is what the game
+reads as level 21 — Aspirant — for every character on the account, so it opens
+the `imm` staff channel to the applicant's mortals at their next login. It does
+not raise a character or grant a zone: those are done by hand in the game, and
+`start_trial` records that they were.
 """
 import logging
 
@@ -25,6 +29,7 @@ from apps.core.utils.text import clean_text
 from . import eligibility
 from .models import (
     OPEN_STATUSES,
+    PROJECT_WINDOW,
     REVIEW_WINDOW,
     TrialApplication,
     TrialComment,
@@ -290,7 +295,7 @@ def reject(application, actor, reason) -> str:
 
 
 def accept(application, actor) -> str:
-    """Accept — and grant Immortal (Trial) rank if the account has none."""
+    """Accept, and open the account's staff access if it has none."""
     if not application.is_open():
         raise ValidationError("This application has already been decided.")
     with transaction.atomic():
@@ -301,17 +306,50 @@ def accept(application, actor) -> str:
         application.save(update_fields=(
             "status", "decided_by", "decided_at", "open_slot",
         ))
-        # First site-side write to a game-owned accounts column (the table is
-        # managed = False). Guarded single-column queryset UPDATE only — never
-        # account.save(), which would rewrite every game-owned field — and
-        # never a downgrade: 0/None -> IMMORTAL only. An account already
-        # holding a rank is accepted without touching the column.
+        # The accounts table is managed = False. Guarded single-column
+        # queryset UPDATE only — never account.save(), which would rewrite
+        # every game-owned field — and never a downgrade: 0/None -> first tier
+        # only. An account already holding a tier is accepted without touching
+        # the column.
         granted = bool(Account.objects.filter(
             Q(immortal_level__isnull=True) | Q(immortal_level=ImmortalLevel.NONE),
             pk=application.account_id,
         ).update(immortal_level=ImmortalLevel.IMMORTAL))
         add_system_comment(application, actor, "Accepted — welcome to the trial.")
         if granted:
-            add_system_comment(application, actor, "Granted Immortal (Trial) rank.")
+            add_system_comment(
+                application, actor,
+                "Staff access opened on the account: the imm channel is "
+                "available from the next login. Aspirant rank and a zone "
+                "follow in the game.",
+            )
         enqueue(application, TrialSyncAction.ACCEPTED, actor, {"granted": granted})
-    return f"Application #{application.pk} accepted."
+    return (
+        f"Application #{application.pk} accepted. "
+        "Next: set the trial up in the game."
+    )
+
+
+def start_trial(application, actor) -> str:
+    """Record that the in-game setup is done and start the project clock.
+
+    Deliberately not enqueued: the outbox contract in `models/sync.py` is the
+    spec the game-side worker is being built from (ishar-mud#2018).
+    """
+    if not application.is_accepted():
+        raise ValidationError("Only an accepted application can start a trial.")
+    if application.trial_started_at:
+        return f"The trial for #{application.pk} has already started."
+    now = _now()
+    with transaction.atomic():
+        application.trial_started_at = now
+        application.trial_started_by = actor
+        application.project_due_at = now + PROJECT_WINDOW
+        application.save(update_fields=(
+            "trial_started_at", "trial_started_by", "project_due_at",
+        ))
+        add_system_comment(
+            application, actor,
+            "Trial set up in the game — the four-week project clock starts now.",
+        )
+    return f"Trial started for #{application.pk}."
