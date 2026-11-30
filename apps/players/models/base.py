@@ -410,36 +410,32 @@ class PlayerBase(models.Model):
 
         return "Classic"
 
-    @display(boolean=True, description="Consort?", ordering="-true_level")
-    def is_consort(self) -> bool:
-        # Boolean whether player is consort, or above.
-        return self.is_immortal_type(immortal_type="Consort")
+    @display(boolean=True, description="Staff?", ordering="-true_level")
+    def is_aspirant(self) -> bool:
+        # Aspirant (the trial rank) is the lowest staff level, so this is
+        #   "any staff character" — the test for hiding mortal-only detail.
+        return self.is_immortal_type(immortal_type="Aspirant")
 
     @display(boolean=True, description="Eternal?", ordering="-true_level")
     def is_eternal(self) -> bool:
-        # Boolean whether player is eternal, or above.
         return self.is_immortal_type(immortal_type="Eternal")
 
     @display(boolean=True, description="Forger?", ordering="-true_level")
     def is_forger(self) -> bool:
-        # Boolean whether player is consort, or above.
         return self.is_immortal_type(immortal_type="Forger")
 
     @display(boolean=True, description="God?", ordering="-true_level")
     def is_god(self) -> bool:
-        # Boolean whether player is a "God".
         return self.is_immortal_type(immortal_type="God")
 
     @display(boolean=True, description="Immortal?", ordering="-true_level")
     def is_immortal(self) -> bool:
-        # Boolean whether player is immortal, or above, but not consort.
+        # Proven Immortal or above: excludes an Aspirant still on trial.
         return self.is_immortal_type(immortal_type="Immortal")
 
     def is_immortal_type(self, immortal_type="Immortal") -> bool:
         # Boolean whether player is an immortal of a certain type, or above.
-        if self.common.level >= get_immortal_level(immortal_type=immortal_type):
-            return True
-        return False
+        return self.true_level >= get_immortal_level(immortal_type=immortal_type)
 
     @display(boolean=True, description="Hardcore?", ordering="-game_type")
     def is_hardcore(self) -> bool:
@@ -519,7 +515,7 @@ class PlayerBase(models.Model):
     def player_link(self) -> str:
 
         # Private accounts show only styled name.
-        if self.account.is_private is True or self.is_immortal():
+        if self.account.is_private is True or self.is_aspirant():
             return format_html(
                 '<span class="{}" title="{}">{}</span>',
                 self.player_css,
@@ -543,8 +539,8 @@ class PlayerBase(models.Model):
         # Start with empty dictionary.
         stats = {}
 
-        # Immortals have no stats.
-        if self.is_immortal() is True:
+        # Staff characters have no stats.
+        if self.is_aspirant() is True:
             return stats
 
         # No stats for mortal players below level five (5),

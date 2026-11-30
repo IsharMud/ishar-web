@@ -94,7 +94,7 @@ Do not repurpose these. They mean the same thing on every surface.
 | `--ac-warn` | `#f80` | Caution / heads-up. Also `.message-warn`/`.message-warning`. |
 | `--ac-danger` | `#d64b4b` | Destructive / error (Admin Console). Also "health" (HUD). |
 | — (classic danger) | `#d02b2b` | `.message-error`, dead/survival/hardcore players. |
-| `--ac-immortal` | `#00b7eb` | Immortal accounts (god/forger/eternal/artisan/immortal/consort). Cyan. Pill variant: `.ac-pill--immortal`. |
+| `--ac-immortal` | `#00b7eb` | Immortal accounts (god/forger/eternal/artisan/immortal/aspirant). Cyan. Pill variant: `.ac-pill--immortal`. |
 
 **HUD-domain tokens** (`hud.css` `:root` — meanings that exist only in the web
 client). The vitals triple aliases the shared semantics: `--hud-hp:
@@ -124,7 +124,7 @@ ring `--ac-accent`, note dots `--ac-info`, locked doors `--ac-warn`, death
 corners `--ac-danger`, edges/stubs `--ac-border-2` / `--ac-dim`.
 
 **Player-status vocabulary** (from `style.css`, used by `player_css`):
-- Immortals (`.god-player` … `.consort-player`): `var(--ac-immortal)`, with
+- Immortals (`.god-player` … `.aspirant-player`): `var(--ac-immortal)`, with
   emoji affix (`😇` god, `👼` other immortals).
 - Dead / survival / hardcore (`.dead-player`, …): `#d02b2b`; visited `#fa8072`;
   hover `#f00`; affix `☠️`.

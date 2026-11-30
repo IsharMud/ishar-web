@@ -160,7 +160,7 @@ a img:hover{ opacity: 0.8; }
 .eternal-player,
 .artisan-player,
 .immortal-player,
-.consort-player {
+.aspirant-player {
     color: var(--ac-immortal);
 }
 .god-player::after { content: ' 😇'; }
@@ -168,7 +168,7 @@ a img:hover{ opacity: 0.8; }
 .eternal-player::after,
 .artisan-player::after,
 .immortal-player::after,
-.consort-player::after {
+.aspirant-player::after {
     content: ' 👼';
 }
 

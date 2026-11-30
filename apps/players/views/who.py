@@ -14,4 +14,6 @@ class PlayerWhoView(LoginRequiredMixin, NeverCacheMixin, ListView):
     template_name = "who.html"
 
     def get_queryset(self):
+        # `Player` excludes every staff character (true_level >= 21), so an
+        # Aspirant — invisible to mortals in the game — is never listed here.
         return Player.objects.online().select_related("statistics")
