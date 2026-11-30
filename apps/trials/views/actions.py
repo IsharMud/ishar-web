@@ -30,6 +30,8 @@ def _run(action, application, actor, data):
         return services.send_back(application, actor, data.get("note", ""))
     if action == "accept":
         return services.accept(application, actor)
+    if action == "start":
+        return services.start_trial(application, actor)
     if action == "reject":
         return services.reject(application, actor, data.get("reason", ""))
     raise Http404(f"Unknown trial action: {action}")

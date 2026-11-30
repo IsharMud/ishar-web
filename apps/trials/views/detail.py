@@ -7,6 +7,7 @@ from django.views.generic.detail import DetailView
 from apps.core.views.mixins import EternalRequiredMixin, NeverCacheMixin
 
 from .. import eligibility
+from ..standing import standing
 from ..models import TrialApplication
 
 
@@ -25,6 +26,8 @@ class TrialReviewDetailView(EternalRequiredMixin, NeverCacheMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["timeline"] = self.object.comments.all()
         context["eligibility"] = eligibility.check(self.object.account)
+        if self.object.is_accepted():
+            context["standing"] = standing(self.object)
         # A re-applicant's history is context reviewers need.
         context["prior_applications"] = (
             TrialApplication.objects.filter(account=self.object.account)

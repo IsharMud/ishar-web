@@ -28,6 +28,10 @@
             <span class="ac-pill ac-pill--status ac-pill--danger ac-pill--live" title="Applications past the seven-day review window">
                 {{ counts.overdue }} overdue
             </span>
+{% elif counts.needs_setup %}
+            <span class="ac-pill ac-pill--status ac-pill--warn" title="Accepted, waiting on the in-game setup">
+                {{ counts.needs_setup }} to set up
+            </span>
 {% elif counts.open %}
             <span class="ac-pill ac-pill--status ac-pill--info" title="Applications awaiting a decision">
                 {{ counts.open }} in review
@@ -57,12 +61,26 @@
             <span class="ac-tile__n">{{ counts.needs_revision }}</span>
             <span class="ac-tile__label">Needs Revision</span>
         </a>
+        <a class="ac-tile {% if counts.needs_setup %}ac-tile--warn{% else %}ac-tile--muted{% endif %}{% if current.show == 'needs_setup' %} ac-tile--active{% endif %}"
+           href="{% url 'trial_review' %}?show=needs_setup">
+            <span class="ac-tile__n">{{ counts.needs_setup }}</span>
+            <span class="ac-tile__label">Needs Setup</span>
+        </a>
         <a class="ac-tile {% if counts.accepted %}ac-tile--info{% else %}ac-tile--muted{% endif %}{% if current.show == 'decided' %} ac-tile--active{% endif %}"
            href="{% url 'trial_review' %}?show=decided">
             <span class="ac-tile__n">{{ counts.accepted }}</span>
             <span class="ac-tile__label">Accepted</span>
         </a>
     </div>
+
+{% if not notifications_live %}
+    <div class="ac-note ac-note--warn" role="note">
+        {% bi "bell-slash" %}
+        <span><strong>Nothing announces a new application yet.</strong> The
+        Discord notifier isn't running, so this queue and its badge in the
+        Portal menu are the only places one appears — check back here.</span>
+    </div>
+{% endif %}
 
     <!-- Filters -->
     <div class="ac-panel">
@@ -121,6 +139,12 @@
                 <span class="ac-pill ac-pill--status ac-pill--{{ application.status_pill }}">{{ application.status_label }}</span>
 {% if application.is_submitted %}
                 <span class="ac-pill ac-pill--{% if application.is_overdue %}danger{% else %}muted{% endif %}" title="{{ application.due_at }}">{{ application.due_label }}</span>
+{% elif application.is_promoted %}
+                <span class="ac-pill ac-pill--immortal" title="Promoted past Aspirant in the game">promoted</span>
+{% elif application.needs_setup %}
+                <span class="ac-pill ac-pill--warn" title="Accepted, waiting on the in-game setup">needs setup</span>
+{% elif application.project_due_at %}
+                <span class="ac-pill ac-pill--{% if application.is_project_overdue %}danger{% else %}muted{% endif %}" title="{{ application.project_due_at }}">{{ application.project_label }}</span>
 {% endif %}
                 <a class="ac-btn" href="{% url 'trial_review_detail' application.pk %}">Open</a>
             </div>

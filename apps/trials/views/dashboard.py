@@ -1,13 +1,22 @@
 """
 Trial review dashboard — the Eternal+ queue of applications, overdue first.
 """
+from django.conf import settings
 from django.db.models import Count, Q
 from django.utils import timezone
 from django.views.generic.list import ListView
 
 from apps.core.views.mixins import EternalRequiredMixin, NeverCacheMixin
 
-from ..models import OPEN_STATUSES, TrialApplication, TrialStatus, TrialTrack
+from ..models import (
+    OPEN_STATUSES,
+    TrialApplication,
+    TrialStatus,
+    TrialSyncStatus,
+    TrialSyncTask,
+    TrialTrack,
+)
+from ..standing import staff_levels
 
 
 def _overdue_q():
@@ -19,6 +28,7 @@ SHOW_FILTERS = {
     "open": Q(status__in=OPEN_STATUSES),
     "submitted": Q(status=TrialStatus.SUBMITTED),
     "needs_revision": Q(status=TrialStatus.NEEDS_REVISION),
+    "needs_setup": Q(status=TrialStatus.ACCEPTED, trial_started_at__isnull=True),
     "decided": Q(status__in=(
         TrialStatus.ACCEPTED, TrialStatus.REJECTED, TrialStatus.WITHDRAWN,
     )),
@@ -58,11 +68,12 @@ class TrialReviewDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
                 search |= Q(pk=int(query.lstrip("#")))
             qs = qs.filter(search)
 
-        # Default model ordering (due_at, -id) floats overdue reviews to the
-        # top of the open queue; decided views read best newest-first.
+        # Soonest-due first floats overdue reviews to the top of the open
+        # queue; decided views read best newest-first. Ordered explicitly:
+        # the Count annotation groups the query, which drops Meta.ordering.
         if show in ("decided", "all"):
             return qs.order_by("-id")
-        return qs
+        return qs.order_by("due_at", "-id")
 
     def get_context_data(self, *, object_list=None, **kwargs):
         context = super().get_context_data(object_list=object_list, **kwargs)
@@ -71,9 +82,21 @@ class TrialReviewDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
             open=Count("pk", filter=SHOW_FILTERS["open"]),
             overdue=Count("pk", filter=_overdue_q()),
             needs_revision=Count("pk", filter=SHOW_FILTERS["needs_revision"]),
+            needs_setup=Count("pk", filter=SHOW_FILTERS["needs_setup"]),
             accepted=Count("pk", filter=Q(status=TrialStatus.ACCEPTED)),
         )
+        # Rank lives on the character, so the rows that are in a trial get
+        # theirs in one query for the page rather than one per row.
+        accepted = [a for a in context["applications"] if a.is_accepted()]
+        levels = staff_levels({a.account_id for a in accepted})
+        for application in accepted:
+            application.is_promoted = (
+                levels.get(application.account_id, 0) > settings.MIN_IMMORTAL_LEVEL
+            )
         context.update({
+            "notifications_live": TrialSyncTask.objects.filter(
+                status=TrialSyncStatus.DONE,
+            ).exists(),
             "tracks": TrialTrack.choices,
             "show_filters": [
                 (key, key.replace("_", " ").title()) for key in SHOW_FILTERS

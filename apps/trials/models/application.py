@@ -1,8 +1,13 @@
 """
 Immortal Trial applications — the site-owned intake for the trial process
 described at /trials/ (immortal_policy): a player pitches a small ~4-week
-project on one of two tracks, Eternal+ staff review inside a 7-day window,
-and acceptance grants Immortal (Trial) rank.
+project on one of two tracks and Eternal+ staff review inside a 7-day window.
+
+Acceptance opens the account's staff access; the trial itself is set up by
+hand in the game (raise the character to Aspirant, create and grant a zone).
+The site records only what the game cannot tell it: that setup was done, and
+the four-week project clock that starts then. Rank is never stored here — it
+is read from the character (`standing.py`).
 """
 from datetime import timedelta
 
@@ -14,6 +19,7 @@ from apps.accounts.models import Account
 from .choices import OPEN_STATUSES, TrialStatus, TrialTrack
 
 REVIEW_WINDOW = timedelta(days=7)
+PROJECT_WINDOW = timedelta(days=28)
 
 
 class TrialApplication(models.Model):
@@ -108,6 +114,25 @@ class TrialApplication(models.Model):
         null=True,
         verbose_name="Rejection Reason",
     )
+    trial_started_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="When staff confirmed the in-game setup; starts the project clock.",
+        verbose_name="Trial Started At",
+    )
+    trial_started_by = models.CharField(
+        max_length=64,
+        blank=True,
+        null=True,
+        help_text="Staff attribution for the in-game setup.",
+        verbose_name="Trial Started By",
+    )
+    project_due_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="trial_started_at + 4 weeks. Display-only project deadline.",
+        verbose_name="Project Due At",
+    )
     created_at = models.DateTimeField(
         auto_now_add=True,
         verbose_name="Created At",
@@ -149,6 +174,13 @@ class TrialApplication(models.Model):
     def is_rejected(self) -> bool:
         return self.status == TrialStatus.REJECTED
 
+    def needs_setup(self) -> bool:
+        """Accepted, but nobody has confirmed the in-game setup yet."""
+        return self.is_accepted() and self.trial_started_at is None
+
+    def is_project_overdue(self) -> bool:
+        return bool(self.project_due_at) and self.project_due_at < timezone.now()
+
     def is_terminal(self) -> bool:
         return not self.is_open()
 
@@ -171,6 +203,14 @@ class TrialApplication(models.Model):
             return f"overdue {days}d" if days else "overdue"
         days = self.days_left
         return f"due in {days}d" if days > 0 else "due today"
+
+    @property
+    def project_label(self) -> str:
+        """Project clock pill text, in the same compact form as `due_label`."""
+        days = (self.project_due_at.date() - timezone.now().date()).days
+        if days < 0:
+            return f"project overdue {-days}d"
+        return f"project due in {days}d" if days > 0 else "project due today"
 
     def summary(self, length: int = 80) -> str:
         line = (self.proposal or "").strip().splitlines()

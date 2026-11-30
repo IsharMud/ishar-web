@@ -123,10 +123,10 @@
                 <span class="ac-link__icon">{% bi "stars" %}</span>
                 <span class="ac-link__body">
                     <span class="ac-link__name">Trial Review</span>
-                    <span class="ac-link__note d-block">Immortal applications — review &amp; decide</span>
+                    <span class="ac-link__note d-block">Staff applications — review, decide, set up</span>
                 </span>
 {% if TRIALS_PENDING %}
-                <span class="ac-link__side ac-pill ac-pill--warn" title="{{ TRIALS_PENDING }} awaiting review">{{ TRIALS_PENDING }}</span>
+                <span class="ac-link__side ac-pill ac-pill--warn" title="{{ TRIALS_PENDING }} waiting on staff">{{ TRIALS_PENDING }}</span>
 {% endif %}
             </a>
     {% endif %}
@@ -224,14 +224,14 @@
     {% for player in request.user.players.all %}
             <div class="ac-row">
                 <span class="ac-row__icon">
-                    {% if player.is_immortal %}{% bi "stars" %}{% else %}{% bi "person" %}{% endif %}
+                    {% if player.is_aspirant %}{% bi "stars" %}{% else %}{% bi "person" %}{% endif %}
                 </span>
                 <div class="ac-row__main">
                     <div class="ac-row__title" title="{{ player.player_title }}">
                         {{ player.player_link }}
                     </div>
                     <div class="ac-row__meta">
-        {% if not player.is_immortal %}
+        {% if not player.is_aspirant %}
                         <span>{{ player.common.player_class.get_class_name }}</span>
                         <span>{{ player.common.race.display_name }}</span>
                         <span>{{ player.get_player_alignment }}</span>
@@ -256,7 +256,7 @@
                     </div>
                 </div>
                 <div class="ac-row__side">
-        {% if player.is_immortal %}
+        {% if player.is_aspirant %}
                     <span class="ac-pill ac-pill--info">{{ player.player_type }}</span>
         {% else %}
                     <span class="ac-pill ac-pill--accent" title="Level {{ player.display_level }}">lvl {{ player.display_level }}</span>
