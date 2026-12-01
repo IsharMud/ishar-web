@@ -2750,3 +2750,52 @@ was never applied, because the comment-count annotation groups the query and
 Django then drops `Meta.ordering`. Open on the game side: there is no way,
 from the site or documented here, to *end* a trial that fails — the account
 keeps its tier (and staff chat) until someone lowers it in the game.
+
+## 2026-12-01 — Game settings in the web client: one overlay, three scopes, the feed as the whole model
+
+**Problem.** Changing a preference meant learning the text grammar of
+`settings`, `prompt`, `wimpy` and `channels` — the first wall a new player
+hits, and one everyone re-climbs each season, because character settings reset
+with a new character and only the account's defaults carry over. The game now
+publishes `Char.Settings` (ishar-mud#2023): every setting, its value, its
+bounds, and the exact command that changes it.
+
+**Decision.**
+
+1. **A Settings overlay app, not more rows in the gear menu.** ~45 rows don't
+   fit a popover, and the gear menu must keep working with the HUD hidden. The
+   gear menu stays the client's own per-device settings ("This device") and
+   gains a **Game settings** row that opens the overlay; the launcher chip,
+   phone dock and `Ctrl+,` open it too. `Ctrl+,` is the one non-letter overlay
+   hotkey — it is the preferences chord people already know.
+2. **Tabs are scopes, because scope is the thing players get wrong.** *This
+   character* · *New characters* · *Account* — each with one sentence saying
+   what a change there touches. The channel/mode toggles are per-character, so
+   they live on the character tab. *Rejected:* organizing by intent (a
+   client-side "Combat", "Loot", "Display" taxonomy) — it needs a name→category
+   table here, and every setting the game adds later would land nowhere.
+3. **Defaults are a first-class tab, with one bridge.** Rows whose live value
+   differs from the new-character default carry an amber dot on both tabs, and
+   the defaults tab offers **Use <character>'s settings** (two-tap) — the
+   end-of-season move: tune a character all season, then make that the
+   starting point for the next one. It sends each differing row's own
+   `set_default`; there is no bulk command in the contract.
+4. **The feed is the whole model.** Sections are the feed's `group` in
+   first-appearance order; labels are the feed's `desc`; commands are the
+   feed's `set` / `set_default` / `toggle` plus a value the row allows. The
+   client knows no setting names except the two cross-row rules the contract
+   states (colors need `ansi`; foreground ≠ background) and which prompt row
+   the top-level `prompt` marks as in use. A new registry row renders with no
+   web change.
+5. **Never optimistic.** A control sends its command, dims as pending, and
+   moves only when the next feed arrives. A refused or no-op command sends no
+   feed, so after 4s the row says "No change — the game's reply is in the
+   terminal." A switch that lied about `safety` while grouped would be worse
+   than one that hesitates for a round trip.
+6. **Settings controls don't close the phone sheet.** Every other HUD button
+   is fire-and-dismiss; a settings panel is worked through row by row.
+
+**Convention.** Any future feed that carries its own commands gets the same
+treatment: render from the feed, send only what the feed spells, show pending
+rather than guess.
+

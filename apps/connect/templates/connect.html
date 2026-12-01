@@ -98,8 +98,17 @@
                 <span>Reconnect</span>
             </button>
         </div>
-        {# Client settings (persisted per device; mirrored by /settings). #}
+        {# The gear menu: a door to the game's own settings (the Settings #}
+        {# overlay, Char.Settings), then the client's — persisted per device #}
+        {# and mirrored by /settings. #}
         <div id="settings-pop" hidden>
+            {# .overlay-opener: exempt from the overlay's outside-click dismissal. #}
+            <button type="button" class="setting-link overlay-opener" id="game-settings-btn" hidden>
+                {% bi "toggles" %}
+                <span>Game settings</span>
+                <kbd class="setting-kbd">Ctrl+,</kbd>
+            </button>
+            <div class="setting-group-h">This device</div>
             <label class="setting-row">
                 <input type="checkbox" data-setting="keepInput">
                 <span>Keep command in input after send</span>
@@ -304,6 +313,11 @@
                         title="Achievements (Ctrl+H)" aria-label="Achievements (Ctrl+H)">
                     {% bi "award" %}
                 </button>
+                <button type="button" class="micro-btn" data-overlay="settings" hidden
+                        aria-pressed="false" aria-haspopup="dialog" aria-controls="hud-overlay"
+                        title="Settings (Ctrl+,)" aria-label="Settings (Ctrl+,)">
+                    {% bi "toggles" %}
+                </button>
                 {# Staff overlays — revealed only by Admin.Caps (updateMicro). #}
                 <button type="button" class="micro-btn" data-overlay="zones" hidden
                         aria-pressed="false" aria-haspopup="dialog" aria-controls="hud-overlay"
@@ -430,6 +444,10 @@
             {% bi "award" %}
             <span>Awards</span>
         </button>
+        <button type="button" data-panel="settings" aria-pressed="false" hidden>
+            {% bi "toggles" %}
+            <span>Settings</span>
+        </button>
         <button type="button" data-panel="zones" aria-pressed="false" hidden>
             {% bi "globe2" %}
             <span>Zones</span>
@@ -489,6 +507,7 @@
             <section id="panel-quests" class="panel"></section>
             <section id="panel-season" class="panel"></section>
             <section id="panel-achievements" class="panel"></section>
+            <section id="panel-settings" class="panel"></section>
             <section id="panel-zones" class="panel"></section>
             <section id="panel-admin" class="panel"></section>
             <section id="panel-inspect" class="panel"></section>
@@ -1834,7 +1853,7 @@
                 { cmd: "/unalias <name>", desc: "Remove an alias" },
                 { cmd: "/stack on|off", desc: "Chain commands typed with ; (\"open door;n;look\" sends three)" },
                 { cmd: "/mirror all|<names>|off", desc: "Type to several sessions at once" },
-                { cmd: "/settings", desc: "Print the client settings (the gear menu changes them)" },
+                { cmd: "/settings", desc: "Print the client settings (the gear menu changes them; game settings are the Settings app)" },
                 { cmd: "/clear", desc: "Clear the terminal" },
                 { cmd: "//<text>", desc: "Send a line that starts with a literal /" }
             ],
@@ -1978,6 +1997,7 @@
                 break;
             }
             case "settings":
+                sysln("Game settings (autoloot, verbose, wimpy, prompt…): Ctrl+, or the gear menu.");
                 sysln("Client settings (change via the gear menu):");
                 sysln("  keep input after send:  " + (settings.keepInput ? "on" : "off"));
                 sysln("  ; command stacking:     " + (settings.stack ? "on" : "off"));
@@ -2352,7 +2372,13 @@
         var notifyGroup = settingsPop.querySelector(".setting-notify-group");
         if (notifyGroup) notifyGroup.style.display = "none";
     }
+    var gameSettingsBtn = document.getElementById("game-settings-btn");
+    gameSettingsBtn.addEventListener("click", function() {
+        closeSettingsPop();
+        if (window.IsharHUD) window.IsharHUD.openOverlay("settings");
+    });
     function syncSettingsPop() {
+        gameSettingsBtn.hidden = !(window.IsharHUD && window.IsharHUD.overlayAvailable("settings"));
         settingsPop.querySelectorAll("input[data-setting]").forEach(function(cb) {
             cb.checked = !!settings[cb.getAttribute("data-setting")];
         });

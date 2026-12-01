@@ -455,6 +455,12 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 .setting-link:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: -2px; }
 .setting-link .bi { width: 1em; height: 1em; flex: none; }
 @media (pointer: coarse) { .setting-link { min-height: 44px; } }
+.setting-kbd {
+    margin-left: auto; padding: 1px 6px; font: inherit; font-size: .7rem;
+    color: var(--ac-dim); background: var(--ac-bg);
+    border: 1px solid var(--ac-border); border-radius: var(--ac-radius-sm);
+}
+@media (pointer: coarse) { .setting-kbd { display: none; } }
 
 /* ----- Keys & commands reference ----- */
 /* A centered dialog over the terminal, opened from the gear menu or /keys.
@@ -2116,6 +2122,85 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     .zn-row { flex-wrap: wrap; }
     .zn-name { flex-basis: 55%; }
     .zn-status { margin-left: auto; }
+}
+
+/* ----- Settings overlay (Char.Settings) -----
+   Scope tabs (.ac-seg) pinned over sectioned label · control rows. Bool-only
+   groups (autoloot, verbose) pack two-up on desktop. Switches are .ac-switch;
+   enum chips are .ab-chip. */
+#hud-overlay[data-app="settings"] { width: min(640px, calc(100vw - 32px)); max-height: min(82vh, 720px); }
+/* The scroller's own top padding would let rows show above the pinned tabs. */
+#hud-overlay[data-app="settings"] #hud-overlay-body { padding-top: 0; }
+/* top: -1px — the window is centered by transform, so its edges land on
+   fractional pixels and a flush sticky edge leaves a hairline of scrolled text. */
+.set-tabs {
+    position: sticky; top: -1px; z-index: 1;
+    padding: 9px 0 8px; background: var(--ac-panel);
+}
+#hud-sheet-body .set-tabs { margin-top: -4px; }
+.set-tabs .ac-seg__item { padding: .35rem .7rem; font-size: .8rem; min-width: 0; }
+.set-tabs .ac-seg__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-scope { margin: 0 0 4px; font-size: .78rem; line-height: 1.45; color: var(--ac-dim); }
+.set-legend { margin: 0; display: flex; align-items: center; gap: 7px; font-size: .74rem; color: var(--ac-dim); }
+.set-dot { flex: none; width: .4rem; height: .4rem; border-radius: 50%; background: var(--ac-accent); }
+.set-copy {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+    margin-top: 8px; padding: 8px 10px;
+    background: var(--ac-wash); border-radius: var(--ac-radius-sm);
+}
+.set-copy .hud-btn { margin-left: auto; }
+.set-sec { margin-top: 14px; }
+.set-hint { margin-bottom: 4px; font-size: .74rem; color: var(--ac-warn); }
+.set-list--grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+.set-row {
+    position: relative; display: flex; align-items: center; gap: 12px;
+    min-height: 2.25rem; padding: 5px 0; border-bottom: 1px solid var(--ac-elev);
+}
+.set-label { flex: 1 1 auto; min-width: 0; font-size: .84rem; line-height: 1.3; color: var(--ac-text); }
+.set-row.differs > .set-label::before {
+    content: ""; display: inline-block; width: .4rem; height: .4rem; margin-right: 7px;
+    border-radius: 50%; background: var(--ac-accent); vertical-align: middle;
+}
+.set-ctl { flex: none; display: flex; align-items: center; gap: 8px; }
+.set-ctl.form-switch { padding: 0; min-height: 0; }
+.set-ctl.form-switch .form-check-input { float: none; margin: 0; }
+.set-ctl :disabled { opacity: .45; cursor: not-allowed; }
+.set-range { width: 9rem; accent-color: var(--ac-accent); }
+.set-range[type="number"] { width: 5.5rem; }
+.set-num { min-width: 2ch; text-align: right; font-family: monospace; font-size: .85rem; color: var(--ac-text); }
+.set-chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.set-chips .ab-chip { font-size: .72rem; padding: 4px 11px; }
+.set-select, .set-text, .set-range[type="number"] {
+    font-size: .84rem; padding: 4px 8px;
+    background: var(--ac-bg); color: var(--ac-text);
+    border: 1px solid var(--ac-border); border-radius: var(--ac-radius-sm);
+}
+.set-select { max-width: 11rem; }
+.set-row--text { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 0; }
+.set-textline { display: flex; align-items: center; gap: 8px; }
+.set-text { flex: 1 1 auto; min-width: 0; font-family: monospace; }
+.set-count { flex: none; font-size: .7rem; font-variant-numeric: tabular-nums; color: var(--ac-dim); }
+.set-tag {
+    margin-left: 8px; padding: 1px 7px; font-size: .64rem; font-weight: 700;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--ac-dim);
+    border: 1px solid var(--ac-border); border-radius: 999px; vertical-align: middle;
+}
+.set-tag.on { color: var(--ac-ok); border-color: var(--ac-ok); background: var(--ac-ok-wash); }
+.set-miss { margin-top: 2px; font-size: .72rem; color: var(--ac-warn); }
+.set-row.pending .set-ctl, .set-row.pending .set-textline { opacity: .55; }
+.set-select:focus-visible, .set-text:focus-visible, .set-range:focus-visible {
+    outline: 2px solid var(--ac-accent); outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .set-row.pending .set-ctl, .set-row.pending .set-textline { animation: hud-pulse 1s ease-in-out infinite; }
+}
+@media (pointer: coarse) {
+    .set-row { min-height: 44px; }
+    .set-select, .set-text { font-size: 1rem; padding: 7px 9px; }
+    .set-range { width: 8rem; }
+}
+@media (max-width: 767.98px) {
+    .set-list--grid { grid-template-columns: 1fr; }
 }
 
 /* Admin overlay: sectioned label · value · actions rows. */

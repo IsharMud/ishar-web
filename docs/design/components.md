@@ -693,6 +693,19 @@ same conventions (radii, focus, coarse-pointer, reduced-motion). Highlights:
   launcher. On phones the same panel node opens in `#hud-sheet` via a dock
   button (`placePanels()` re-homes it). Register apps in the `OVERLAYS`
   table in `hud.js`.
+- **Settings overlay** (`OVERLAYS` key `settings`, `Ctrl+,`, `toggles` icon;
+  `renderSettings`, the `.set-*` classes) — every game setting from the
+  `Char.Settings` feed as a control. A pinned `.ac-seg` picks the scope:
+  **this character** (labelled with the character's name; `value`/`set` rows
+  plus the channel/mode toggles), **New characters** (`default`/`set_default`),
+  **Account**. Sections come from the feed's `group`; bools are `.ac-switch`,
+  ints a range + readout, enums `.ab-chip`s (≤ 4 short options) or a select,
+  strings a monospace input with Save. Bool-only groups pack two-up on desktop
+  (`.set-list--grid`). States: `.pending` (command sent, awaiting the feed),
+  `.set-miss` (no feed came back — the game refused or it was a no-op),
+  `.differs` (amber dot: live value ≠ new-character default). Never
+  optimistic, never hard-codes command grammar — decisions.md 2026-12-01. Also
+  opened by the gear menu's **Game settings** row (`.overlay-opener`).
 - **Reference overlay apps** (`OVERLAYS` keys `inventory`/`train`/`abilities`/
   `who`, migrated out of the columns + right-column tab bar — decisions.md
   2026-07-19): **Bags** (`renderInventory`, the `.bag` aggregation above),

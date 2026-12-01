@@ -147,7 +147,7 @@
     var PANELS = ["inventory", "group", "occupants", "room",
                   "tracked", "chat", "train", "abilities", "who",
                   "professions", "map", "quests", "season", "achievements",
-                  "zones", "admin", "inspect"];
+                  "settings", "zones", "admin", "inspect"];
     var PANEL_HOME = {
         occupants: "hud-left-scroll",
         group: "hud-left-scroll",
@@ -161,7 +161,8 @@
         abilities: "hud-overlay-body", who: "hud-overlay-body",
         professions: "hud-overlay-body", map: "hud-overlay-body",
         quests: "hud-overlay-body", season: "hud-overlay-body",
-        achievements: "hud-overlay-body", zones: "hud-overlay-body",
+        achievements: "hud-overlay-body", settings: "hud-overlay-body",
+        zones: "hud-overlay-body",
         admin: "hud-overlay-body", inspect: "hud-overlay-body"
     };
 
@@ -172,7 +173,8 @@
     // #hud-micro, a [data-panel=key] dock button, a #panel-<key> node inside
     // #hud-overlay-body, and PANELS/PANEL_HOME entries. Desktop opens the
     // #hud-overlay window; phones open the same panel in the bottom sheet.
-    // Hotkeys are Ctrl+<letter>, strict single-modifier.
+    // Hotkeys are Ctrl+<key>, strict single-modifier — a letter, except
+    // Settings, which takes the conventional preferences chord (Ctrl+,).
     // ------------------------------------------------------------------
     // Reserved hotkey letters (never register these): "l" (Ctrl+L clears the
     // terminal — bound in connect.html and would be silently shadowed since
@@ -243,6 +245,12 @@
               return !!(S.achievements &&
                         (S.achievements.rows.length || S.achievements.points));
           } },
+        // Settings: every game setting from Char.Settings (isharmud/ishar-mud
+        // #2023), scoped to this character / new characters / the account.
+        // Also opened from the topbar gear menu.
+        { key: "settings", title: "Settings", hotkey: ",",
+          render: function () { renderSettings(); },
+          available: function () { return !!S.settings; } },
         // Zones (staff): the zones table with live regen state and row
         // actions (regen/purge/goto). `admin: true` keeps it out of the key
         // reference for mortals; available() hides launcher + hotkey unless
@@ -921,6 +929,7 @@
             case "Char.Quests": applyQuests(data); break;
             case "Char.Season": applySeason(data); break;
             case "Char.Achievements": applyAchievements(data); break;
+            case "Char.Settings": applySettings(data); break;
             case "Room.QuestMarkers":
                 S.questMarkers = data;
                 if (mapMod && mapMod.onQuestMarkers) mapMod.onQuestMarkers(data);
@@ -3643,12 +3652,12 @@
                 setOverlay(null);
                 return;
             }
-            // Overlay hotkeys: Ctrl+<letter> toggles a micro-menu app (e.g.
+            // Overlay hotkeys: Ctrl+<key> toggles a micro-menu app (e.g.
             // Ctrl+P → Professions). Strict single-modifier, and swallowed
             // only when the app is actually available, so browser defaults
             // survive everywhere else.
             var ctrlOnly = e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
-            if (ctrlOnly && /^[a-z]$/.test(String(e.key || "").toLowerCase())) {
+            if (ctrlOnly && /^[a-z,]$/.test(String(e.key || "").toLowerCase())) {
                 var letter = String(e.key).toLowerCase();
                 for (var oi = 0; oi < OVERLAYS.length; oi++) {
                     var ov = OVERLAYS[oi];
@@ -3900,6 +3909,16 @@
     function toggleOverlay(key) {
         if (mqMobile.matches) { setSheet(sheetName === key ? null : key); return; }
         setOverlay(overlayName === key ? null : key);
+    }
+    // For launchers the page owns (the gear menu's Game settings row).
+    function overlayAvailable(key) {
+        var ov = overlayByKey(key);
+        return !!ov && hudOn && (!ov.available || ov.available());
+    }
+    function openOverlay(key) {
+        if (!overlayAvailable(key)) return false;
+        if (!overlayVisible(key)) toggleOverlay(key);
+        return true;
     }
     function overlayVisible(key) {
         if (!hudOn) return false;
@@ -4659,6 +4678,421 @@
         }
 
         fill(host, secs);
+    }
+
+    // ------------------------------------------------------------------
+    // Settings (Char.Settings, isharmud/ishar-mud#2023) — every game setting
+    // as a control. The feed is the whole model: rows, order, bounds and the
+    // command that changes each one all arrive in it, so nothing here knows
+    // the `settings` grammar. Three scopes, one per tab: this character
+    // (`value`/`set` plus the channel/mode toggles), new characters
+    // (`default`/`set_default`), and the account.
+    //
+    // Never optimistic: a control sends its command and shows a pending
+    // state; only the next feed moves it. A refused or no-op command sends
+    // no feed, so the pending state times out into a "no change" note.
+    // ------------------------------------------------------------------
+    var SETTINGS_TABS = ["character", "defaults", "account"];
+    var SETTINGS_GROUPS = {
+        "": "General", autoloot: "Autoloot", verbose: "Verbose messages",
+        prompt: "Prompt", color: "Colors"
+    };
+    var SETTINGS_PENDING_MS = 4000;
+    var SETTINGS_BURST_MS = 250;
+    var settingsTab = "character";
+    try {
+        var savedSettingsTab = localStorage.getItem("ishar.settingsTab");
+        if (SETTINGS_TABS.indexOf(savedSettingsTab) !== -1) settingsTab = savedSettingsTab;
+    } catch (e) {}
+    var settingsPending = {};   // row key → timeout id
+    var settingsMiss = {};      // row key → true: the last command changed nothing
+    var settingsDraft = {};     // row key → unsaved text
+    var settingsCopyArmed = false;
+
+    function clearSettingsPending() {
+        Object.keys(settingsPending).forEach(function (k) { clearTimeout(settingsPending[k]); });
+        settingsPending = {};
+        settingsMiss = {};
+        settingsCopyArmed = false;
+    }
+
+    function applySettings(data) {
+        var d = data || {};
+        var known = { bool: 1, int: 1, "enum": 1, string: 1 };
+        S.settings = {
+            prompt: String(d.prompt || ""),
+            rows: (Array.isArray(d.settings) ? d.settings : []).filter(function (r) {
+                return r && r.name && r.set && known[r.type] &&
+                    (r.tier === "account" || r.tier === "character");
+            }),
+            toggles: (Array.isArray(d.toggles) ? d.toggles : []).filter(function (t) {
+                return t && t.name && t.toggle;
+            })
+        };
+        clearSettingsPending();
+        Object.keys(settingsDraft).forEach(function (k) {
+            var cur = settingsValueByKey(k);
+            if (cur == null || String(cur) === settingsDraft[k]) delete settingsDraft[k];
+        });
+        updateMicro();
+        if (overlayVisible("settings")) renderSettings();
+    }
+
+    function settingsKey(scope, name) { return scope + ":" + name; }
+    function settingsValueByKey(key) {
+        var i = key.indexOf(":"), scope = key.slice(0, i), name = key.slice(i + 1);
+        var rows = (S.settings && S.settings.rows) || [];
+        for (var r = 0; r < rows.length; r++) {
+            if (rows[r].name === name) return scope === "def" ? rows[r]["default"] : rows[r].value;
+        }
+        return null;
+    }
+    function settingsRow(name) {
+        var rows = (S.settings && S.settings.rows) || [];
+        for (var i = 0; i < rows.length; i++) if (rows[i].name === name) return rows[i];
+        return null;
+    }
+    function settingsOwner() {
+        return (S.status && S.status.name) ? String(S.status.name) : "This character";
+    }
+    function settingsGroupLabel(group) {
+        var g = group || "";
+        if (SETTINGS_GROUPS[g]) return SETTINGS_GROUPS[g];
+        return g.charAt(0).toUpperCase() + g.slice(1);
+    }
+    // `string` values go out verbatim (a prompt may end in a space), so they
+    // bypass safeCmd's whitespace collapse — control characters and the
+    // row's own `max` are the only edits.
+    function settingsText(v, max) {
+        v = String(v == null ? "" : v).replace(/[\x00-\x1f\x7f]/g, "");
+        return max > 0 ? v.slice(0, max) : v;
+    }
+    function settingsArg(row, v) {
+        if (row.type === "bool") return v ? "on" : "off";
+        if (row.type === "int") return String(Math.round(clamp(v, Number(row.min) || 0, Number(row.max) || 0)));
+        if (row.type === "string") return settingsText(v, Number(row.max) || 0);
+        return safeCmd(v);
+    }
+
+    function settingsSend(key, cmd) {
+        var base = safeCmd(cmd.base);
+        if (!base || !S.connected) return;
+        var line = cmd.arg == null ? base : base + " " + cmd.arg;
+        clearTimeout(settingsPending[key]);
+        delete settingsMiss[key];
+        settingsPending[key] = setTimeout(function () {
+            delete settingsPending[key];
+            settingsMiss[key] = true;
+            if (overlayVisible("settings")) renderSettings();
+        }, SETTINGS_PENDING_MS);
+        // api.send hands focus to the command line on desktop; a keyboard
+        // user working down the panel keeps their place instead.
+        var active = document.activeElement;
+        api.send(line);
+        if (active && dom.settings && dom.settings.contains(active)) active.focus();
+        renderSettings();
+    }
+    function settingsCommit(row, scope, v) {
+        var isDef = scope === "def";
+        var cur = isDef ? row["default"] : row.value;
+        var arg = settingsArg(row, v);
+        if (arg === settingsArg(row, cur) || (row.type === "string" && !arg)) return;
+        settingsSend(settingsKey(scope, row.name), { base: isDef ? row.set_default : row.set, arg: arg });
+    }
+
+    // Character rows whose live value and new-character default disagree.
+    function settingsDiffers(row) {
+        return row.tier === "character" && row.set_default && row["default"] !== undefined &&
+            settingsArg(row, row.value) !== settingsArg(row, row["default"]);
+    }
+    function settingsCount(n) {
+        return n === 1 ? "1 setting differs" : n + " settings differ";
+    }
+    function settingsCopyToDefaults() {
+        var rows = ((S.settings && S.settings.rows) || []).filter(settingsDiffers);
+        settingsCopyArmed = false;
+        rows.forEach(function (row, i) {
+            setTimeout(function () {
+                if (S.settings) settingsCommit(row, "def", row.value);
+            }, i * SETTINGS_BURST_MS);
+        });
+    }
+
+    function settingsControl(row, scope, off) {
+        var key = settingsKey(scope, row.name);
+        var val = scope === "def" ? row["default"] : row.value;
+        var label = String(row.desc || row.name);
+        if (row.type === "bool") {
+            return el("span", { class: "set-ctl form-switch ac-switch" }, el("input", {
+                type: "checkbox", role: "switch", class: "form-check-input",
+                "data-skey": key, "aria-label": label, disabled: off,
+                checked: !!val,
+                onchange: function (ev) {
+                    var want = ev.target.checked;
+                    ev.target.checked = !!val;
+                    settingsCommit(row, scope, want);
+                }
+            }));
+        }
+        if (row.type === "int") {
+            var min = Number(row.min) || 0, max = Number(row.max) || 0;
+            var out = el("output", { class: "set-num", text: String(val) });
+            var timer = null;
+            return el("span", { class: "set-ctl set-ctl--int" }, [
+                el("input", {
+                    type: max - min <= 100 ? "range" : "number", class: "set-range",
+                    min: String(min), max: String(max), step: "1", value: String(val),
+                    "data-skey": key, "aria-label": label, disabled: off,
+                    oninput: function (ev) { out.textContent = ev.target.value; },
+                    // Arrow keys fire `change` per step; settle before sending.
+                    onchange: function (ev) {
+                        var v = Number(ev.target.value);
+                        clearTimeout(timer);
+                        timer = setTimeout(function () { settingsCommit(row, scope, v); }, 350);
+                    }
+                }),
+                out
+            ]);
+        }
+        if (row.type === "enum") {
+            var opts = Array.isArray(row.options) ? row.options : [];
+            // The server refuses a foreground that matches the background.
+            var clash = row.name === "foreground" ? settingsRow("background")
+                : row.name === "background" ? settingsRow("foreground") : null;
+            var blocked = clash ? String(clash.value) : null;
+            var chips = opts.length <= 4 && opts.every(function (o) { return String(o.label || o.value).length <= 10; });
+            if (chips) {
+                return el("span", { class: "set-ctl set-chips", role: "group", "aria-label": label },
+                    opts.map(function (o, i) {
+                        var on = String(o.value) === String(val);
+                        return el("button", {
+                            type: "button", class: "ab-chip" + (on ? " on" : ""),
+                            "aria-pressed": on ? "true" : "false", disabled: off,
+                            "data-skey": key + "#" + i, text: String(o.label || o.value),
+                            onclick: function () { settingsCommit(row, scope, o.value); }
+                        });
+                    }));
+            }
+            return el("span", { class: "set-ctl" }, el("select", {
+                class: "set-select", "data-skey": key, "aria-label": label, disabled: off,
+                onchange: function (ev) { settingsCommit(row, scope, ev.target.value); }
+            }, opts.map(function (o) {
+                var v = String(o.value);
+                return el("option", {
+                    value: v, text: String(o.label || o.value),
+                    selected: v === String(val), disabled: v === blocked && v !== String(val)
+                });
+            })));
+        }
+        return null;
+    }
+
+    function settingsStringRow(row, scope, off) {
+        var key = settingsKey(scope, row.name);
+        var val = String((scope === "def" ? row["default"] : row.value) || "");
+        var max = Number(row.max) || 0;
+        var draft = settingsDraft[key] != null ? settingsDraft[key] : val;
+        var save = el("button", {
+            type: "button", class: "hud-btn", text: "Save", disabled: off || draft === val || !draft,
+            onclick: function () { settingsCommit(row, scope, input.value); }
+        });
+        var count = el("span", { class: "set-count", text: max ? draft.length + "/" + max : "" });
+        var input = el("input", {
+            type: "text", class: "set-text", value: draft, maxlength: max || null,
+            spellcheck: "false", autocomplete: "off", autocapitalize: "off",
+            "data-skey": key, "aria-label": String(row.desc || row.name), disabled: off,
+            oninput: function (ev) {
+                var v = settingsText(ev.target.value, max);
+                if (v === val) delete settingsDraft[key]; else settingsDraft[key] = v;
+                save.disabled = v === val || !v;
+                if (max) count.textContent = v.length + "/" + max;
+            },
+            onkeydown: function (ev) {
+                if (ev.key === "Enter") { ev.preventDefault(); settingsCommit(row, scope, ev.target.value); }
+                // Esc drops an unsaved edit before it is allowed to close the window.
+                else if (ev.key === "Escape" && settingsDraft[key] != null) {
+                    ev.stopPropagation();
+                    delete settingsDraft[key];
+                    renderSettings();
+                }
+            }
+        });
+        var which = { melee_prompt: "melee", caster_prompt: "caster" }[row.name];
+        var live = scope === "set" && which && S.settings.prompt
+            ? el("span", { class: "set-tag" + (which === S.settings.prompt ? " on" : ""),
+                text: which === S.settings.prompt ? "In use" : "Idle" })
+            : null;
+        return el("div", { class: settingsRowClass("set-row set-row--text", key, row, scope) }, [
+            el("div", { class: "set-label" }, [String(row.desc || row.name), live]),
+            el("div", { class: "set-textline" }, [input, count, save]),
+            settingsNote(key)
+        ]);
+    }
+
+    function settingsRowClass(base, key, row, scope) {
+        return base + (settingsPending[key] ? " pending" : "") +
+            (row && scope !== "tog" && settingsDiffers(row) ? " differs" : "");
+    }
+    function settingsNote(key) {
+        return settingsMiss[key]
+            ? el("div", { class: "set-miss", role: "status", text: "No change — the game's reply is in the terminal." })
+            : null;
+    }
+    function settingsRowNode(row, scope, off) {
+        if (row.type === "string") return settingsStringRow(row, scope, off);
+        var key = settingsKey(scope, row.name);
+        var other = scope === "def" ? "this character" : "your new-character default";
+        return el("div", {
+            class: settingsRowClass("set-row", key, row, scope),
+            title: settingsDiffers(row) ? "Differs from " + other : null,
+            "aria-busy": settingsPending[key] ? "true" : null
+        }, [
+            el("div", { class: "set-label" }, [String(row.desc || row.name), settingsNote(key)]),
+            settingsControl(row, scope, off)
+        ]);
+    }
+    function settingsToggleNode(t) {
+        var key = settingsKey("tog", t.name);
+        var label = String(t.desc || t.name);
+        return el("div", {
+            class: settingsRowClass("set-row", key), "aria-busy": settingsPending[key] ? "true" : null
+        }, [
+            el("div", { class: "set-label" }, [label, settingsNote(key)]),
+            el("span", { class: "set-ctl form-switch ac-switch" }, el("input", {
+                type: "checkbox", role: "switch", class: "form-check-input",
+                "data-skey": key, "aria-label": label, checked: !!t.value,
+                onchange: function (ev) {
+                    ev.target.checked = !!t.value;
+                    settingsSend(key, { base: t.toggle });
+                }
+            }))
+        ]);
+    }
+
+    // Buckets a tier's rows by `group` in first-appearance order, ungrouped
+    // rows leading — the in-game menu order with each submenu gathered.
+    function settingsSections(rows, scope) {
+        var order = [""], by = { "": [] };
+        rows.forEach(function (r) {
+            var g = r.group || "";
+            if (!by[g]) { by[g] = []; order.push(g); }
+            by[g].push(r);
+        });
+        var ansi = settingsRow("ansi");
+        var noAnsi = !!ansi && ansi.type === "bool" && ansi.value === false;
+        return order.filter(function (g) { return by[g].length; }).map(function (g) {
+            var off = g === "color" && noAnsi;
+            var compact = by[g].every(function (r) { return r.type === "bool"; }) && by[g].length > 4;
+            return el("section", { class: "set-sec" }, [
+                el("h3", { class: "ap-h", text: settingsGroupLabel(g) }),
+                off ? el("div", { class: "set-hint", text: "Turn on ANSI terminal support to change colors." }) : null,
+                el("div", { class: "set-list" + (compact ? " set-list--grid" : "") },
+                    by[g].map(function (r) { return settingsRowNode(r, scope, off); }))
+            ]);
+        });
+    }
+
+    function renderSettings() {
+        var host = dom.settings;
+        if (!host) return;
+        var st = S.settings;
+        if (!st) {
+            fill(host, el("div", { class: "panel-empty", text: "Settings load when you enter the game." }));
+            return;
+        }
+        var scroller = host.parentNode;
+        var top = scroller ? scroller.scrollTop : 0;
+        var active = document.activeElement;
+        var focusKey = active && host.contains(active) ? active.getAttribute("data-skey") : null;
+        var caret = focusKey && active.type === "text" ? [active.selectionStart, active.selectionEnd] : null;
+
+        var name = settingsOwner();
+        var charRows = st.rows.filter(function (r) { return r.tier === "character"; });
+        var defRows = charRows.filter(function (r) { return r.set_default && r["default"] !== undefined; });
+        var acctRows = st.rows.filter(function (r) { return r.tier === "account"; });
+        var differing = charRows.filter(settingsDiffers).length;
+        if (settingsTab === "defaults" && !defRows.length) settingsTab = "character";
+
+        var tabs = [
+            { key: "character", label: name, icon: "person" },
+            defRows.length ? { key: "defaults", label: "New characters", icon: "person-plus" } : null,
+            { key: "account", label: "Account", icon: "people" }
+        ].filter(Boolean);
+        var seg = el("div", { class: "set-tabs" }, el("div", {
+            class: "ac-seg ac-seg--wrap", role: "radiogroup", "aria-label": "Whose settings"
+        }, tabs.map(function (t) {
+            var id = "set-tab-" + t.key;
+            return [
+                el("input", {
+                    type: "radio", class: "btn-check", name: "set-tab", id: id,
+                    "data-skey": "tab:" + t.key, checked: settingsTab === t.key,
+                    onchange: function () {
+                        settingsTab = t.key;
+                        settingsCopyArmed = false;
+                        try { localStorage.setItem("ishar.settingsTab", t.key); } catch (e) {}
+                        renderSettings();
+                        if (scroller) scroller.scrollTop = 0;
+                    }
+                }),
+                el("label", { class: "ac-seg__item", "for": id }, [biSvg(t.icon), el("span", { text: t.label })])
+            ];
+        }).reduce(function (a, b) { return a.concat(b); }, [])));
+
+        var body = [];
+        if (settingsTab === "character") {
+            body.push(el("p", { class: "set-scope", text:
+                "Only " + name + ". Each new character starts from your New characters defaults instead." }));
+            if (differing && defRows.length) {
+                body.push(el("p", { class: "set-legend" }, [
+                    el("span", { class: "set-dot" }), settingsCount(differing) +
+                    " from your new-character defaults."
+                ]));
+            }
+            body = body.concat(settingsSections(charRows, "set"));
+            if (st.toggles.length) {
+                body.push(el("section", { class: "set-sec" }, [
+                    el("h3", { class: "ap-h", text: "Channels & modes" }),
+                    el("div", { class: "set-list" }, st.toggles.map(settingsToggleNode))
+                ]));
+            }
+        } else if (settingsTab === "defaults") {
+            body.push(el("p", { class: "set-scope", text:
+                "What every new character starts with — the only settings that carry into a new season. " +
+                "Changing them never touches " + name + " or any other existing character." }));
+            if (differing) {
+                body.push(el("div", { class: "set-copy" }, [
+                    el("span", { class: "set-legend" }, [
+                        el("span", { class: "set-dot" }), settingsCount(differing) +
+                        " from " + name + "'s settings."
+                    ]),
+                    el("button", {
+                        type: "button", class: "hud-btn" + (settingsCopyArmed ? " armed" : ""),
+                        "data-skey": "copy",
+                        text: settingsCopyArmed ? "Confirm: overwrite " + differing + " default" + (differing === 1 ? "" : "s")
+                            : "Use " + name + "'s settings",
+                        onclick: function () {
+                            if (!settingsCopyArmed) { settingsCopyArmed = true; renderSettings(); }
+                            else settingsCopyToDefaults();
+                        }
+                    })
+                ]));
+            }
+            body = body.concat(settingsSections(defRows, "def"));
+        } else {
+            body.push(el("p", { class: "set-scope", text:
+                "Shared by every character on your account, in every session." }));
+            body = body.concat(settingsSections(acctRows, "set"));
+        }
+
+        fill(host, el("div", { class: "set" }, [seg].concat(body)));
+        if (scroller) scroller.scrollTop = top;
+        if (focusKey) {
+            var again = host.querySelector('[data-skey="' + focusKey.replace(/["\\]/g, "\\$&") + '"]');
+            if (again && !again.disabled) {
+                again.focus();
+                if (caret) { try { again.setSelectionRange(caret[0], caret[1]); } catch (e) {} }
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -6034,6 +6468,7 @@
         S.professions = []; S.recipes = []; S.craft = null;
         S.quests = []; S.questMarkers = null;
         S.season = null; S.achievements = null;
+        S.settings = null; clearSettingsPending(); settingsDraft = {};
         S.tgtHostile = null; S.tgtFriendly = null;
         S.adminCaps = null; S.builder = null; S.whoExtra = null;
         S.zones = null; S.adminPanel = null; S.adminStat = null;
@@ -6100,6 +6535,7 @@
         dom.quests = document.getElementById("panel-quests");
         dom.season = document.getElementById("panel-season");
         dom.achievements = document.getElementById("panel-achievements");
+        dom.settings = document.getElementById("panel-settings");
         dom.questTracker = document.getElementById("quest-tracker");
         dom.overlay = document.getElementById("hud-overlay");
         dom.overlayTitle = document.getElementById("hud-overlay-title");
@@ -6469,6 +6905,7 @@
                 { vnum: 3002, kind: "giver", mob: "Hadeon the curio merchant", quests: [{ id: 12, name: "The Curio Trade" }] },
                 { vnum: 3008, kind: "turnin", mob: "Captain Voss", quests: [{ id: 7, name: "The Long Watch" }] }
             ], nearby: 3 },
+            "Char.Settings": {"prompt": "caster", "settings": [{"name": "ansi", "tier": "account", "group": null, "type": "bool", "value": true, "set": "settings ansi", "desc": "ANSI terminal support"}, {"name": "colorscheme", "tier": "account", "group": "color", "type": "enum", "options": [{"value": "0", "label": "None"}, {"value": "1", "label": "Sparse"}, {"value": "2", "label": "Standard"}, {"value": "3", "label": "Vivid"}, {"value": "4", "label": "Muted"}, {"value": "5", "label": "Classic"}], "value": "2", "set": "settings color", "desc": "Color scheme"}, {"name": "foreground", "tier": "account", "group": "color", "type": "enum", "options": [{"value": "0", "label": "Black"}, {"value": "1", "label": "Red"}, {"value": "2", "label": "Green"}, {"value": "3", "label": "Yellow"}, {"value": "4", "label": "Blue"}, {"value": "5", "label": "Magenta"}, {"value": "6", "label": "Cyan"}, {"value": "7", "label": "White"}, {"value": "8", "label": "Bright Black"}, {"value": "9", "label": "Bright Red"}, {"value": "10", "label": "Bright Green"}, {"value": "11", "label": "Bright Yellow"}, {"value": "12", "label": "Bright Blue"}, {"value": "13", "label": "Bright Magenta"}, {"value": "14", "label": "Bright Cyan"}, {"value": "15", "label": "Bright White"}], "value": "7", "set": "settings color foreground", "desc": "Foreground color"}, {"name": "background", "tier": "account", "group": "color", "type": "enum", "options": [{"value": "0", "label": "Black"}, {"value": "1", "label": "Red"}, {"value": "2", "label": "Green"}, {"value": "3", "label": "Yellow"}, {"value": "4", "label": "Blue"}, {"value": "5", "label": "Magenta"}, {"value": "6", "label": "Cyan"}, {"value": "7", "label": "White"}], "value": "0", "set": "settings color background", "desc": "Background color"}, {"name": "256color", "tier": "account", "group": null, "type": "bool", "value": true, "set": "settings 256color", "desc": "256-color mode (off = basic 16 colors)"}, {"name": "paged", "tier": "account", "group": null, "type": "bool", "value": true, "set": "settings paged", "desc": "Page long output"}, {"name": "clear", "tier": "account", "group": null, "type": "bool", "value": false, "set": "settings clear", "desc": "Screen clearing between pages"}, {"name": "echo", "tier": "account", "group": null, "type": "bool", "value": true, "set": "settings echo", "desc": "Echo your conversation back"}, {"name": "parse", "tier": "account", "group": null, "type": "bool", "value": true, "set": "settings parse", "desc": "Check input for repeated/stacked commands"}, {"name": "system", "tier": "account", "group": null, "type": "bool", "value": true, "set": "settings system", "desc": "Show system messages"}, {"name": "nudges", "tier": "account", "group": null, "type": "enum", "options": [{"value": "all", "label": "All"}, {"value": "new", "label": "New Only"}, {"value": "off", "label": "Off"}], "value": "new", "set": "settings nudges", "desc": "In-game tips: All / New Only / Off"}, {"name": "autolevel", "tier": "character", "group": null, "type": "bool", "value": false, "default": false, "set": "settings autolevel", "set_default": "settings defaults autolevel", "desc": "Level automatically at 100% experience"}, {"name": "groupsplit", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": true, "set": "settings autoloot groupsplit", "set_default": "settings defaults autoloot groupsplit", "desc": "Split looted coins with your group"}, {"name": "components", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": false, "set": "settings autoloot components", "set_default": "settings defaults autoloot components", "desc": "Loot components"}, {"name": "alltomes", "tier": "character", "group": "autoloot", "type": "bool", "value": false, "default": false, "set": "settings autoloot alltomes", "set_default": "settings defaults autoloot alltomes", "desc": "Loot all tomes"}, {"name": "unknowntomes", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": true, "set": "settings autoloot unknowntomes", "set_default": "settings defaults autoloot unknowntomes", "desc": "Loot unknown but learnable tomes"}, {"name": "coins", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": true, "set": "settings autoloot coins", "set_default": "settings defaults autoloot coins", "desc": "Loot coins"}, {"name": "magicalitems", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": false, "set": "settings autoloot magicalitems", "set_default": "settings defaults autoloot magicalitems", "desc": "Loot magical items"}, {"name": "mundaneitems", "tier": "character", "group": "autoloot", "type": "bool", "value": false, "default": false, "set": "settings autoloot mundaneitems", "set_default": "settings defaults autoloot mundaneitems", "desc": "Loot mundane items"}, {"name": "questitems", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": true, "set": "settings autoloot questitems", "set_default": "settings defaults autoloot questitems", "desc": "Loot needed quest items"}, {"name": "keys", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": true, "set": "settings autoloot keys", "set_default": "settings defaults autoloot keys", "desc": "Loot keys"}, {"name": "treasure", "tier": "character", "group": "autoloot", "type": "bool", "value": true, "default": true, "set": "settings autoloot treasure", "set_default": "settings defaults autoloot treasure", "desc": "Loot treasure"}, {"name": "wimpy", "tier": "character", "group": null, "type": "int", "min": 0, "max": 40, "value": 20, "default": 25, "set": "settings wimpy", "set_default": "settings defaults wimpy", "desc": "Auto-flee below this % health (0 = off)"}, {"name": "autoexits", "tier": "character", "group": null, "type": "bool", "value": true, "default": true, "set": "settings autoexits", "set_default": "settings defaults autoexits", "desc": "Show obvious exits with the room"}, {"name": "combat", "tier": "character", "group": "verbose", "type": "bool", "value": true, "default": false, "set": "settings verbose combat", "set_default": "settings defaults verbose combat", "desc": "Verbose combat information"}, {"name": "healing", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose healing", "set_default": "settings defaults verbose healing", "desc": "Verbose healing information"}, {"name": "alignment", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose alignment", "set_default": "settings defaults verbose alignment", "desc": "Verbose alignment information"}, {"name": "karma", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose karma", "set_default": "settings defaults verbose karma", "desc": "Verbose karma information"}, {"name": "experience", "tier": "character", "group": "verbose", "type": "bool", "value": true, "default": true, "set": "settings verbose experience", "set_default": "settings defaults verbose experience", "desc": "Verbose experience information"}, {"name": "levelup", "tier": "character", "group": "verbose", "type": "bool", "value": true, "default": true, "set": "settings verbose levelup", "set_default": "settings defaults verbose levelup", "desc": "Verbose level-up information"}, {"name": "effects", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose effects", "set_default": "settings defaults verbose effects", "desc": "Verbose effects information"}, {"name": "skilllevels", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose skilllevels", "set_default": "settings defaults verbose skilllevels", "desc": "Verbose skill-level information"}, {"name": "sanctuary", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose sanctuary", "set_default": "settings defaults verbose sanctuary", "desc": "Verbose sanctuary information"}, {"name": "protection", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose protection", "set_default": "settings defaults verbose protection", "desc": "Verbose protection information"}, {"name": "allies", "tier": "character", "group": "verbose", "type": "bool", "value": false, "default": false, "set": "settings verbose allies", "set_default": "settings defaults verbose allies", "desc": "Verbose allies information"}, {"name": "cooldowns", "tier": "character", "group": "verbose", "type": "bool", "value": true, "default": false, "set": "settings verbose cooldowns", "set_default": "settings defaults verbose cooldowns", "desc": "Verbose cooldown information"}, {"name": "melee_prompt", "tier": "character", "group": "prompt", "type": "string", "max": 75, "value": "~*hH ~*mM ~XX [~p:~*c][~o:~*d] ~e>", "default": "~*hH ~*mM ~XX [~p:~*c][~o:~*d] ~e>", "set": "settings melee_prompt", "set_default": "settings defaults melee_prompt", "desc": "Prompt format for melee characters"}, {"name": "caster_prompt", "tier": "character", "group": "prompt", "type": "string", "max": 75, "value": "~*hH ~*mM ~*vV ~XX ~e> ", "default": "~*hH ~*mM ~*vV ~XX [~p:~*c][~o:~*d] ~e>", "set": "settings caster_prompt", "set_default": "settings defaults caster_prompt", "desc": "Prompt format for spellcasters"}], "toggles": [{"name": "world", "value": true, "toggle": "channels world", "desc": "Hear and speak on the World channel"}, {"name": "bazaar", "value": true, "toggle": "channels bazaar", "desc": "Hear and speak on the Bazaar channel"}, {"name": "recruit", "value": false, "toggle": "channels recruit", "desc": "Hear and speak on the Recruit channel"}, {"name": "quiet", "value": false, "toggle": "quiet", "desc": "Refuse tells from anyone outside your group or room"}, {"name": "walking", "value": false, "toggle": "walking", "desc": "Walk instead of running"}, {"name": "safety", "value": true, "toggle": "safety", "desc": "Refuse to attack other players"}]},
             "Char.Death": { vnum: 3020, name: "Crumbled Ledge", zone: "Ishar Nexus", time: Math.floor(Date.now() / 1000) - 240 }
         };
         Object.keys(feeds).forEach(function (k) { onGmcp(k, JSON.stringify(feeds[k])); });
@@ -6554,5 +6991,5 @@
         setConnected(true);
     }
 
-    window.IsharHUD = { init: init, onGmcp: onGmcp, reset: reset, setConnected: setConnected, setReplaying: setReplaying, completions: completions, cycleTarget: cycleTarget, keyHelp: keyHelp, demo: demo, registerMap: registerMap };
+    window.IsharHUD = { init: init, onGmcp: onGmcp, reset: reset, setConnected: setConnected, setReplaying: setReplaying, completions: completions, cycleTarget: cycleTarget, keyHelp: keyHelp, demo: demo, registerMap: registerMap, openOverlay: openOverlay, overlayAvailable: overlayAvailable };
 })();
