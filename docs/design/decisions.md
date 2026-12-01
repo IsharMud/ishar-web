@@ -2750,3 +2750,64 @@ was never applied, because the comment-count annotation groups the query and
 Django then drops `Meta.ordering`. Open on the game side: there is no way,
 from the site or documented here, to *end* a trial that fails — the account
 keeps its tier (and staff chat) until someone lowers it in the game.
+
+## 2026-12-01 — Settings: one screen, a rail of families by scope, the feed as the model
+
+**Problem.** Changing a game preference meant learning the text grammar of
+`settings`, `prompt`, `wimpy` and `channels` — the first wall a new player
+hits, and one everyone re-climbs each season, because character settings reset
+with a new character and only the account's defaults carry over. The game now
+publishes `Char.Settings` (ishar-mud#2023): every setting, its value, its
+bounds, and the exact command that changes it. Meanwhile the client's own
+settings lived in a gear popover and the key reference in a third dialog.
+
+**Decision.**
+
+1. **One Settings screen behind one gear.** A first cut kept the gear popover
+   for client settings and gave game settings their own launcher — two icons
+   that both meant "settings", split along a line (client vs. game) that is
+   about our plumbing, not how a player thinks. Now the gear (and `Ctrl+,`,
+   the one non-letter overlay hotkey, because it is the preferences chord
+   people already know) opens everything; the popover, the separate launcher
+   chip, the dock button and the standalone Keys & commands dialog are gone.
+   `F1` and `/keys` open the same screen at the key reference.
+2. **A games-style options menu: families on a rail, grouped by scope.**
+   Scope — *this character*, *the account*, *this device* — is the thing
+   players get wrong, so it is the rail's headings rather than a caption.
+   Under each, one family per pane (Gameplay, Autoloot, Verbose messages,
+   Prompt, Channels & modes · Terminal, Colors · Input, Notifications, Keys &
+   commands). Phones drill down from the list into a family. *Rejected:* one
+   long page behind scope tabs (the first cut) — ~45 rows of scrolling with
+   nothing to navigate by.
+3. **Game families are the feed's own buckets, not a client taxonomy.** A
+   family is a `(tier, group)` pair; the client only supplies display names
+   for the ones it knows, and an unknown group becomes a family under its own
+   name. A setting or submenu the game adds later appears with no web change.
+4. **New-character defaults are a view of a family, not a place.** Each
+   character family toggles between the live values and the account's
+   defaults. Rows where they disagree carry an amber dot (so do their rail
+   entries), and the defaults view offers **Use <character>'s** (two-tap) for
+   that family — the end-of-season move. It sends each differing row's own
+   `set_default`; there is no bulk command in the contract.
+5. **The feed is the whole model.** Labels are the feed's `desc`; commands
+   are the feed's `set` / `set_default` / `toggle` plus a value the row
+   allows. The client knows no setting names except the two cross-row rules
+   the contract states (colors need `ansi`; foreground ≠ background) and which
+   prompt row the top-level `prompt` marks as in use.
+6. **Game controls are never optimistic.** A control sends its command, dims
+   as pending, and moves only when the next feed arrives. A refused or no-op
+   command sends no feed, so after 4s the row says "No change — the game's
+   reply is in the terminal." Device settings are local and apply at once.
+7. **Settings is the one overlay that outlives the HUD.** It opens with the
+   interface hidden and before login (device families only, with a line
+   saying the rest arrives in game) — `always` in `OVERLAYS`. Its controls
+   also don't close the phone sheet: every other HUD button is
+   fire-and-dismiss, a settings screen is worked through row by row.
+
+**Convention.** Any future feed that carries its own commands gets the same
+treatment: render from the feed, send only what the feed spells, show pending
+rather than guess. Any future *setting*, client or game, goes in this screen —
+a second settings surface is a bug.
+
+Supersedes the surfaces in "Keys & commands: one registry, two surfaces"
+(2026-07-28): the registry and `/help` stand; the panel now lives in Settings.
