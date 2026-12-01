@@ -657,17 +657,11 @@ same conventions (radii, focus, coarse-pointer, reduced-motion). Highlights:
   anchored above the input inside `#command-form` (works with the HUD off;
   rows are `textContent`-built, 44px on coarse pointers). Revealed via
   `#history-btn`, which JS un-hides on `(pointer: coarse)`.
-- **`#settings-pop` / `.setting-row`** — the gear menu under the topbar's
-  right edge: checkbox rows persisted in `ishar.settings`, mirrored by the
-  `/settings` client command. `.setting-link` is its full-width action row
-  (icon + label), used to open the keys reference.
-- **`#keys-pop` / `.key-*`** — the **Keys & commands** reference: a centered
-  dialog over the terminal (`.keys-head` + scrolling `#keys-body`), opened by
-  the gear menu's `.setting-link`, `F1`, or `/keys`; closed by Esc, the ✕, or
-  an outside click. It scrims itself with a `100vmax` box-shadow — no backdrop
-  node. Rows are `.key-row` (a `.key-keys` column of `.key-chord`/`<kbd>` chips
-  or a `.key-cmd` literal, plus `.key-desc`), grouped under `.key-group-h` with
-  `.key-note` footnotes; stacks to one column under 576px.
+- **`.key-*`** — the **Keys & commands** reference rows (`.key-group`,
+  `.key-row`, `.key-chord`, `.key-cmd`, `.key-note`), rendered from the key
+  registry into **Settings ▸ Keys & commands** (`F1` or `/keys` jump straight
+  there) and printed by `/help`. Groups marked `hud` carry a `.key-note--off`
+  line while the interface is hidden.
   **Content comes from the key registry, and every new binding must be added
   there:** `KEYS_TERMINAL` / `KEYS_CLIENT` in `connect.html` for terminal,
   session, `@`-routing and `/` commands; `keyHelp()` in `hud.js` for the action
@@ -693,19 +687,28 @@ same conventions (radii, focus, coarse-pointer, reduced-motion). Highlights:
   launcher. On phones the same panel node opens in `#hud-sheet` via a dock
   button (`placePanels()` re-homes it). Register apps in the `OVERLAYS`
   table in `hud.js`.
-- **Settings overlay** (`OVERLAYS` key `settings`, `Ctrl+,`, `toggles` icon;
-  `renderSettings`, the `.set-*` classes) — every game setting from the
-  `Char.Settings` feed as a control. A pinned `.ac-seg` picks the scope:
-  **this character** (labelled with the character's name; `value`/`set` rows
-  plus the channel/mode toggles), **New characters** (`default`/`set_default`),
-  **Account**. Sections come from the feed's `group`; bools are `.ac-switch`,
-  ints a range + readout, enums `.ab-chip`s (≤ 4 short options) or a select,
-  strings a monospace input with Save. Bool-only groups pack two-up on desktop
-  (`.set-list--grid`). States: `.pending` (command sent, awaiting the feed),
-  `.set-miss` (no feed came back — the game refused or it was a no-op),
-  `.differs` (amber dot: live value ≠ new-character default). Never
-  optimistic, never hard-codes command grammar — decisions.md 2026-12-01. Also
-  opened by the gear menu's **Game settings** row (`.overlay-opener`).
+- **Settings** (`OVERLAYS` key `settings`, flagged `always`; `renderSettings`,
+  the `.set-*` classes) — the one settings screen, opened by the topbar gear
+  or `Ctrl+,`, with the interface up or hidden, logged in or not. Laid out
+  like a game's options menu: a **rail** of families (`.set-nav`) grouped under
+  scope headers — the character's name, **Account**, **This device** — beside
+  the selected family's **pane** (`.set-pane`), each scrolling on its own. In
+  the phone sheet it drills down: the rail is the root list (`.set--nav`) and
+  a family replaces it behind a `.set-back` pill.
+  - *Game families* are the `(tier, group)` buckets of the `Char.Settings`
+    feed plus one for the channel/mode toggles. Character families carry an
+    `.ac-seg` (`.set-edit`) switching between the live value and the account's
+    **New characters** default; `.differs` (amber dot, also on the rail) marks
+    rows where the two disagree, and the defaults view offers a two-tap **Use
+    <name>'s** for that family.
+  - *Device families* are the client's own settings (Input, Notifications)
+    through the `client` bridge in `IsharHUD.init`, plus the key reference.
+  - Controls: bools `.ac-switch`, ints a range + readout, enums `.ab-chip`s
+    (≤ 4 short options) or a select, strings a monospace input with Save.
+    Bool-only families pack into columns (`.set-list--grid`).
+  - States: `.pending` (command sent, awaiting the feed), `.set-miss` (no feed
+    came back — refused or a no-op). Game controls are never optimistic and
+    never hard-code command grammar — decisions.md 2026-12-01.
 - **Reference overlay apps** (`OVERLAYS` keys `inventory`/`train`/`abilities`/
   `who`, migrated out of the columns + right-column tab bar — decisions.md
   2026-07-19): **Bags** (`renderInventory`, the `.bag` aggregation above),

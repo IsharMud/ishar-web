@@ -171,7 +171,8 @@
     // for transient HUD surfaces (docs/design/decisions.md 2026-07-17: the
     // HUD extension model). Each entry needs: a [data-overlay=key] button in
     // #hud-micro, a [data-panel=key] dock button, a #panel-<key> node inside
-    // #hud-overlay-body, and PANELS/PANEL_HOME entries. Desktop opens the
+    // #hud-overlay-body, and PANELS/PANEL_HOME entries (Settings has no
+    // launcher of its own — the topbar gear opens it). Desktop opens the
     // #hud-overlay window; phones open the same panel in the bottom sheet.
     // Hotkeys are Ctrl+<key>, strict single-modifier — a letter, except
     // Settings, which takes the conventional preferences chord (Ctrl+,).
@@ -245,12 +246,13 @@
               return !!(S.achievements &&
                         (S.achievements.rows.length || S.achievements.points));
           } },
-        // Settings: every game setting from Char.Settings (isharmud/ishar-mud
-        // #2023), scoped to this character / new characters / the account.
-        // Also opened from the topbar gear menu.
-        { key: "settings", title: "Settings", hotkey: ",",
+        // Settings: the one settings screen — game settings from Char.Settings
+        // (isharmud/ishar-mud#2023), the client's per-device settings, and the
+        // key reference. Opened by the topbar gear; `always` keeps it usable
+        // with the interface hidden and before login.
+        { key: "settings", title: "Settings", hotkey: ",", always: true,
           render: function () { renderSettings(); },
-          available: function () { return !!S.settings; } },
+          reset: function () { settingsNav = true; settingsCopyArmed = false; } },
         // Zones (staff): the zones table with live regen state and row
         // actions (regen/purge/goto). `admin: true` keeps it out of the key
         // reference for mortals; available() hides launcher + hotkey unless
@@ -3635,19 +3637,16 @@
     // never work anyway — the browser owns it.
     //
     // Every key claimed below must also be listed in keyHelp() — that registry
-    // is the only place a player can discover it (gear menu ▸ Keys & commands,
+    // is the only place a player can discover it (Settings ▸ Keys & commands,
     // and /help).
     function wireHotkeys() {
         document.addEventListener("keydown", function (e) {
-            // Overlay keys are gated on the HUD only, not the connection —
-            // browsing a reference window while the link is down is fine.
-            if (!hudOn) return;
             // Esc closes the open overlay window before anything else claims
             // it. This listener registers before the page's Esc handler
             // (IsharHUD.init runs first in connect.html), so stop the event
             // here or the same press would also close the page's search /
             // settings / history popovers behind the overlay.
-            if (e.key === "Escape" && overlayName && !mqMobile.matches) {
+            if (e.key === "Escape" && overlayName) {
                 e.stopImmediatePropagation();
                 setOverlay(null);
                 return;
@@ -3661,14 +3660,14 @@
                 var letter = String(e.key).toLowerCase();
                 for (var oi = 0; oi < OVERLAYS.length; oi++) {
                     var ov = OVERLAYS[oi];
-                    if (ov.hotkey === letter && (!ov.available || ov.available())) {
+                    if (ov.hotkey === letter && overlayAvailable(ov.key)) {
                         e.preventDefault();
                         toggleOverlay(ov.key);
                         return;
                     }
                 }
             }
-            if (!S.connected) return;
+            if (!hudOn || !S.connected) return;
             // The admin profile has no bar or attack cluster; everything
             // below is their combos, and hidden UI must not fire.
             if (adminLevel() >= 21) return;
@@ -3882,6 +3881,7 @@
         var hadFocus = dom.overlay && dom.overlay.contains(document.activeElement);
         var ov = name ? overlayByKey(name) : null;
         overlayName = ov ? ov.key : null;
+        overlayClosed(prev, overlayName);
         OVERLAYS.forEach(function (o) {
             var p = document.getElementById("panel-" + o.key);
             if (p) p.classList.toggle("overlay-active", o.key === overlayName);
@@ -3906,22 +3906,21 @@
             if (lb && !lb.hidden) lb.focus();
         }
     }
+    function overlayClosed(prev, next) {
+        var was = prev && prev !== next ? overlayByKey(prev) : null;
+        if (was && was.reset) was.reset();
+    }
     function toggleOverlay(key) {
         if (mqMobile.matches) { setSheet(sheetName === key ? null : key); return; }
         setOverlay(overlayName === key ? null : key);
     }
-    // For launchers the page owns (the gear menu's Game settings row).
+    // Overlay apps live behind the HUD, except one flagged `always`.
     function overlayAvailable(key) {
         var ov = overlayByKey(key);
-        return !!ov && hudOn && (!ov.available || ov.available());
-    }
-    function openOverlay(key) {
-        if (!overlayAvailable(key)) return false;
-        if (!overlayVisible(key)) toggleOverlay(key);
-        return true;
+        return !!ov && (hudOn || !!ov.always) && (!ov.available || ov.available());
     }
     function overlayVisible(key) {
-        if (!hudOn) return false;
+        if (!overlayAvailable(key)) return false;
         return mqMobile.matches ? sheetName === key : overlayName === key;
     }
     // Dot badge on the app's launchers (micro button + dock button): the feed
@@ -4681,29 +4680,54 @@
     }
 
     // ------------------------------------------------------------------
-    // Settings (Char.Settings, isharmud/ishar-mud#2023) — every game setting
-    // as a control. The feed is the whole model: rows, order, bounds and the
-    // command that changes each one all arrive in it, so nothing here knows
-    // the `settings` grammar. Three scopes, one per tab: this character
-    // (`value`/`set` plus the channel/mode toggles), new characters
-    // (`default`/`set_default`), and the account.
+    // Settings — the one settings screen. A rail of families grouped by
+    // scope (this character / the account / this device) beside the selected
+    // family's pane; phones drill down from the rail into a family.
     //
-    // Never optimistic: a control sends its command and shows a pending
-    // state; only the next feed moves it. A refused or no-op command sends
-    // no feed, so the pending state times out into a "no change" note.
+    // Game families come from Char.Settings (isharmud/ishar-mud#2023), which
+    // is the whole model: rows, order, bounds and the command that changes
+    // each one all arrive in it, so nothing here knows the `settings`
+    // grammar. A family is one (tier, group) bucket of the feed; character
+    // families can flip between the live value (`value`/`set`) and the
+    // account's new-character default (`default`/`set_default`).
+    //
+    // Game controls are never optimistic: one sends its command and shows a
+    // pending state; only the next feed moves it. A refused or no-op command
+    // sends no feed, so the pending state times out into a "no change" note.
+    // Device families are the page's own settings (api.client) and apply at once.
     // ------------------------------------------------------------------
-    var SETTINGS_TABS = ["character", "defaults", "account"];
-    var SETTINGS_GROUPS = {
-        "": "General", autoloot: "Autoloot", verbose: "Verbose messages",
-        prompt: "Prompt", color: "Colors"
+    var SETTINGS_LABELS = {
+        "char:": "Gameplay", "char:autoloot": "Autoloot", "char:verbose": "Verbose messages",
+        "char:prompt": "Prompt", "acct:": "Terminal", "acct:color": "Colors"
     };
+    var SETTINGS_SCOPES = {
+        "char": { icon: "person" },
+        acct: { label: "Account", icon: "people" },
+        dev: { label: "This device", icon: "laptop" }
+    };
+    var CLIENT_FAMILIES = [
+        { key: "dev:input", label: "Input", rows: [
+            { name: "keepInput", desc: "Keep the command in the input after sending" },
+            { name: "stack", desc: "Chain commands with ;  (open door;n;look sends three)" }
+        ] },
+        { key: "dev:notify", label: "Notifications", rows: [
+            { name: "titleBadge", desc: "Unread count in the tab title" },
+            { name: "notifyTells", notify: true, desc: "A tell, reply, or whisper" },
+            { name: "notifyBeep", notify: true, desc: "A game beep" },
+            { name: "notifyHit", notify: true, desc: "Taking damage" },
+            { name: "notifyHealth", notify: true, desc: "Health running low" },
+            { name: "healthThreshold", notify: true, needs: "notifyHealth",
+              min: 5, max: 95, step: 5, unit: "%", desc: "Low-health threshold" }
+        ] },
+        { key: "dev:keys", label: "Keys & commands", keys: true }
+    ];
     var SETTINGS_PENDING_MS = 4000;
     var SETTINGS_BURST_MS = 250;
-    var settingsTab = "character";
-    try {
-        var savedSettingsTab = localStorage.getItem("ishar.settingsTab");
-        if (SETTINGS_TABS.indexOf(savedSettingsTab) !== -1) settingsTab = savedSettingsTab;
-    } catch (e) {}
+    var settingsFamily = null;
+    try { settingsFamily = localStorage.getItem("ishar.settingsFamily"); } catch (e) {}
+    var settingsNav = true;         // phones: the family list (true) or one family's pane
+    var settingsDefaults = false;   // character families: editing new-character defaults
+    var settingsShown = null;       // family key of the last render, for scroll keeping
     var settingsPending = {};   // row key → timeout id
     var settingsMiss = {};      // row key → true: the last command changed nothing
     var settingsDraft = {};     // row key → unsaved text
@@ -4734,8 +4758,18 @@
             var cur = settingsValueByKey(k);
             if (cur == null || String(cur) === settingsDraft[k]) delete settingsDraft[k];
         });
-        updateMicro();
+        refreshSettings();
+    }
+    function refreshSettings() {
         if (overlayVisible("settings")) renderSettings();
+    }
+    // `family` jumps straight to one (F1 → the key reference); without it the
+    // gear opens wherever the player last was.
+    function toggleSettings(family) {
+        var open = overlayVisible("settings");
+        if (open && (!family || family === settingsFamily)) { toggleOverlay("settings"); return; }
+        if (family) { settingsFamily = family; settingsNav = false; }
+        if (open) renderSettings(); else toggleOverlay("settings");
     }
 
     function settingsKey(scope, name) { return scope + ":" + name; }
@@ -4754,11 +4788,6 @@
     }
     function settingsOwner() {
         return (S.status && S.status.name) ? String(S.status.name) : "This character";
-    }
-    function settingsGroupLabel(group) {
-        var g = group || "";
-        if (SETTINGS_GROUPS[g]) return SETTINGS_GROUPS[g];
-        return g.charAt(0).toUpperCase() + g.slice(1);
     }
     // `string` values go out verbatim (a prompt may end in a space), so they
     // bypass safeCmd's whitespace collapse — control characters and the
@@ -4808,8 +4837,8 @@
     function settingsCount(n) {
         return n === 1 ? "1 setting differs" : n + " settings differ";
     }
-    function settingsCopyToDefaults() {
-        var rows = ((S.settings && S.settings.rows) || []).filter(settingsDiffers);
+    function settingsCopyToDefaults(rows) {
+        rows = rows.filter(settingsDiffers);
         settingsCopyArmed = false;
         rows.forEach(function (row, i) {
             setTimeout(function () {
@@ -4818,41 +4847,48 @@
         });
     }
 
+    // The box snaps back to `on` at once; whoever owns the value re-renders
+    // when it really changes.
+    function settingsSwitch(key, label, on, off, change) {
+        return el("span", { class: "set-ctl form-switch ac-switch" }, el("input", {
+            type: "checkbox", role: "switch", class: "form-check-input",
+            "data-skey": key, "aria-label": label, disabled: off, checked: !!on,
+            onchange: function (ev) {
+                var want = ev.target.checked;
+                ev.target.checked = !!on;
+                change(want);
+            }
+        }));
+    }
+    function settingsRange(key, label, r, val, off, change) {
+        var out = el("output", { class: "set-num", text: val + (r.unit || "") });
+        var timer = null;
+        return el("span", { class: "set-ctl set-ctl--int" }, [
+            el("input", {
+                type: r.max - r.min <= 100 ? "range" : "number", class: "set-range",
+                min: String(r.min), max: String(r.max), step: String(r.step || 1), value: String(val),
+                "data-skey": key, "aria-label": label, disabled: off,
+                oninput: function (ev) { out.textContent = ev.target.value + (r.unit || ""); },
+                // Arrow keys fire `change` per step; settle before committing.
+                onchange: function (ev) {
+                    var v = Number(ev.target.value);
+                    clearTimeout(timer);
+                    timer = setTimeout(function () { change(v); }, 350);
+                }
+            }),
+            out
+        ]);
+    }
     function settingsControl(row, scope, off) {
         var key = settingsKey(scope, row.name);
         var val = scope === "def" ? row["default"] : row.value;
         var label = String(row.desc || row.name);
         if (row.type === "bool") {
-            return el("span", { class: "set-ctl form-switch ac-switch" }, el("input", {
-                type: "checkbox", role: "switch", class: "form-check-input",
-                "data-skey": key, "aria-label": label, disabled: off,
-                checked: !!val,
-                onchange: function (ev) {
-                    var want = ev.target.checked;
-                    ev.target.checked = !!val;
-                    settingsCommit(row, scope, want);
-                }
-            }));
+            return settingsSwitch(key, label, val, off, function (want) { settingsCommit(row, scope, want); });
         }
         if (row.type === "int") {
-            var min = Number(row.min) || 0, max = Number(row.max) || 0;
-            var out = el("output", { class: "set-num", text: String(val) });
-            var timer = null;
-            return el("span", { class: "set-ctl set-ctl--int" }, [
-                el("input", {
-                    type: max - min <= 100 ? "range" : "number", class: "set-range",
-                    min: String(min), max: String(max), step: "1", value: String(val),
-                    "data-skey": key, "aria-label": label, disabled: off,
-                    oninput: function (ev) { out.textContent = ev.target.value; },
-                    // Arrow keys fire `change` per step; settle before sending.
-                    onchange: function (ev) {
-                        var v = Number(ev.target.value);
-                        clearTimeout(timer);
-                        timer = setTimeout(function () { settingsCommit(row, scope, v); }, 350);
-                    }
-                }),
-                out
-            ]);
+            return settingsRange(key, label, { min: Number(row.min) || 0, max: Number(row.max) || 0 },
+                val, off, function (v) { settingsCommit(row, scope, v); });
         }
         if (row.type === "enum") {
             var opts = Array.isArray(row.options) ? row.options : [];
@@ -4958,134 +4994,211 @@
             class: settingsRowClass("set-row", key), "aria-busy": settingsPending[key] ? "true" : null
         }, [
             el("div", { class: "set-label" }, [label, settingsNote(key)]),
-            el("span", { class: "set-ctl form-switch ac-switch" }, el("input", {
-                type: "checkbox", role: "switch", class: "form-check-input",
-                "data-skey": key, "aria-label": label, checked: !!t.value,
-                onchange: function (ev) {
-                    ev.target.checked = !!t.value;
-                    settingsSend(key, { base: t.toggle });
-                }
-            }))
+            settingsSwitch(key, label, t.value, false, function () { settingsSend(key, { base: t.toggle }); })
         ]);
     }
 
-    // Buckets a tier's rows by `group` in first-appearance order, ungrouped
-    // rows leading — the in-game menu order with each submenu gathered.
-    function settingsSections(rows, scope) {
-        var order = [""], by = { "": [] };
-        rows.forEach(function (r) {
-            var g = r.group || "";
-            if (!by[g]) { by[g] = []; order.push(g); }
-            by[g].push(r);
+    // The rail's model. A tier's rows bucket by `group` in first-appearance
+    // order, ungrouped rows leading — the in-game menu order with each submenu
+    // gathered — so a group the game adds later is a family with no change here.
+    function settingsFamilies() {
+        var st = S.settings, out = [];
+        function bucket(scope, rows) {
+            var order = [""], by = { "": [] };
+            rows.forEach(function (r) {
+                var g = r.group || "";
+                if (!by[g]) { by[g] = []; order.push(g); }
+                by[g].push(r);
+            });
+            order.forEach(function (g) {
+                if (!by[g].length) return;
+                out.push({
+                    key: scope + ":" + g, scope: scope, group: g, rows: by[g],
+                    label: SETTINGS_LABELS[scope + ":" + g] || g.charAt(0).toUpperCase() + g.slice(1)
+                });
+            });
+        }
+        if (st) {
+            bucket("char", st.rows.filter(function (r) { return r.tier === "character"; }));
+            if (st.toggles.length) {
+                out.push({ key: "char:#modes", scope: "char", label: "Channels & modes", toggles: st.toggles });
+            }
+            bucket("acct", st.rows.filter(function (r) { return r.tier === "account"; }));
+        }
+        if (api.client) {
+            CLIENT_FAMILIES.forEach(function (f) {
+                out.push({ key: f.key, scope: "dev", label: f.label, client: f });
+            });
+        }
+        return out;
+    }
+    function settingsScopeLabel(scope) {
+        return SETTINGS_SCOPES[scope].label || settingsOwner();
+    }
+
+    function settingsNavNode(fams, current) {
+        var kids = [], scope = null;
+        fams.forEach(function (f) {
+            if (f.scope !== scope) {
+                scope = f.scope;
+                kids.push(el("div", { class: "set-nav-h" },
+                    [biSvg(SETTINGS_SCOPES[scope].icon), el("span", { text: settingsScopeLabel(scope) })]));
+            }
+            var on = f === current;
+            kids.push(el("button", {
+                type: "button", class: "set-nav-item", "data-skey": "nav:" + f.key,
+                "aria-current": on ? "page" : null,
+                onclick: function () {
+                    settingsFamily = f.key;
+                    settingsNav = false;
+                    settingsCopyArmed = false;
+                    try { localStorage.setItem("ishar.settingsFamily", f.key); } catch (e) {}
+                    renderSettings();
+                }
+            }, [
+                el("span", { text: f.label }),
+                (f.rows || []).some(settingsDiffers) ? el("span", { class: "set-dot", title: "Differs from your new-character defaults" }) : null,
+                biSvg("chevron-right")
+            ]));
         });
+        if (!S.settings) {
+            kids.push(el("p", { class: "set-nav-note", text: "Character and account settings appear once you're in the game." }));
+        }
+        return el("nav", { class: "set-nav", "aria-label": "Settings" }, kids);
+    }
+
+    function settingsGameList(fam, scope) {
         var ansi = settingsRow("ansi");
-        var noAnsi = !!ansi && ansi.type === "bool" && ansi.value === false;
-        return order.filter(function (g) { return by[g].length; }).map(function (g) {
-            var off = g === "color" && noAnsi;
-            var compact = by[g].every(function (r) { return r.type === "bool"; }) && by[g].length > 4;
-            return el("section", { class: "set-sec" }, [
-                el("h3", { class: "ap-h", text: settingsGroupLabel(g) }),
-                off ? el("div", { class: "set-hint", text: "Turn on ANSI terminal support to change colors." }) : null,
-                el("div", { class: "set-list" + (compact ? " set-list--grid" : "") },
-                    by[g].map(function (r) { return settingsRowNode(r, scope, off); }))
+        var off = fam.group === "color" && !!ansi && ansi.type === "bool" && ansi.value === false;
+        var compact = fam.rows.length > 4 && fam.rows.every(function (r) { return r.type === "bool"; });
+        return [
+            off ? el("div", { class: "set-hint", text: "Turn on ANSI terminal support (under Terminal) to change colors." }) : null,
+            el("div", { class: "set-list" + (compact ? " set-list--grid" : "") },
+                fam.rows.map(function (r) { return settingsRowNode(r, scope, off); }))
+        ];
+    }
+
+    function settingsCharPane(fam) {
+        var name = settingsOwner();
+        if (fam.toggles) {
+            return [
+                el("p", { class: "set-scope", text: "Only " + name + ". These switch on the spot and have no new-character default." }),
+                el("div", { class: "set-list" }, fam.toggles.map(settingsToggleNode))
+            ];
+        }
+        var hasDefaults = fam.rows.some(function (r) { return r.set_default && r["default"] !== undefined; });
+        var defaults = settingsDefaults && hasDefaults;
+        var differing = fam.rows.filter(settingsDiffers);
+        var kids = [];
+        if (hasDefaults) {
+            kids.push(el("div", { class: "set-edit ac-seg", role: "radiogroup", "aria-label": "Which values to edit" },
+                [[false, name, "person"], [true, "New characters", "person-plus"]].map(function (o) {
+                    var id = "set-edit-" + (o[0] ? "def" : "live");
+                    return [
+                        el("input", {
+                            type: "radio", class: "btn-check", name: "set-edit", id: id,
+                            "data-skey": "edit:" + id, checked: defaults === o[0],
+                            onchange: function () { settingsDefaults = o[0]; settingsCopyArmed = false; renderSettings(); }
+                        }),
+                        el("label", { class: "ac-seg__item", "for": id }, [biSvg(o[2]), el("span", { text: o[1] })])
+                    ];
+                }).reduce(function (x, y) { return x.concat(y); }, [])));
+        }
+        kids.push(el("p", { class: "set-scope", text: defaults
+            ? "What every new character starts with — the only settings that carry into a new season. Changing them never touches " + name + " or any other existing character."
+            : "Only " + name + "." + (hasDefaults ? " Each new character starts from your New characters values instead." : "") }));
+        if (differing.length) {
+            var legend = el("span", { class: "set-legend" }, [
+                el("span", { class: "set-dot" }),
+                settingsCount(differing.length) + (defaults ? " from " + name + "'s." : " from your new-character default.")
             ]);
-        });
+            kids.push(defaults ? el("div", { class: "set-copy" }, [
+                legend,
+                el("button", {
+                    type: "button", class: "hud-btn" + (settingsCopyArmed ? " armed" : ""), "data-skey": "copy",
+                    text: settingsCopyArmed ? "Confirm: overwrite " + differing.length + " default" + (differing.length === 1 ? "" : "s")
+                        : "Use " + name + "'s",
+                    onclick: function () {
+                        if (!settingsCopyArmed) { settingsCopyArmed = true; renderSettings(); }
+                        else settingsCopyToDefaults(fam.rows);
+                    }
+                })
+            ]) : legend);
+        }
+        var rows = defaults ? fam.rows.filter(function (r) { return r.set_default && r["default"] !== undefined; }) : fam.rows;
+        return kids.concat(settingsGameList({ group: fam.group, rows: rows }, defaults ? "def" : "set"));
+    }
+
+    function settingsClientRow(r, blocked) {
+        var key = "dev:" + r.name, val = api.client.get(r.name);
+        var off = blocked || (r.needs && !api.client.get(r.needs));
+        var change = function (v) { api.client.set(r.name, v, refreshSettings); };
+        return el("div", { class: "set-row" }, [
+            el("div", { class: "set-label", text: r.desc }),
+            r.max ? settingsRange(key, r.desc, r, val, off, change) : settingsSwitch(key, r.desc, val, off, change)
+        ]);
+    }
+    function settingsClientPane(f) {
+        var kids = [el("p", { class: "set-scope", text: f.keys
+            ? "Every hotkey and client command. /help prints the same list in the terminal."
+            : "Saved in this browser only — your other devices keep their own." })];
+        if (f.keys) {
+            var box = el("div", { class: "set-keys" });
+            api.client.keys(box);
+            return kids.concat(box);
+        }
+        var plain = f.rows.filter(function (r) { return !r.notify; });
+        var notify = f.rows.filter(function (r) { return r.notify; });
+        if (plain.length) kids.push(el("div", { class: "set-list" }, plain.map(function (r) { return settingsClientRow(r, false); })));
+        var state = api.client.notifyState();
+        if (notify.length && state !== "unsupported") {
+            kids.push(el("h4", { class: "ap-h", text: "Notify me while this tab is hidden" }));
+            if (state === "denied") {
+                kids.push(el("div", { class: "set-hint", text: "Notifications are blocked for this site in your browser settings." }));
+            }
+            kids.push(el("div", { class: "set-list" }, notify.map(function (r) { return settingsClientRow(r, state === "denied"); })));
+        }
+        return kids;
     }
 
     function renderSettings() {
         var host = dom.settings;
         if (!host) return;
-        var st = S.settings;
-        if (!st) {
+        var fams = settingsFamilies();
+        var fam = fams.filter(function (f) { return f.key === settingsFamily; })[0] || fams[0];
+        if (!fam) {
             fill(host, el("div", { class: "panel-empty", text: "Settings load when you enter the game." }));
             return;
         }
-        var scroller = host.parentNode;
-        var top = scroller ? scroller.scrollTop : 0;
+        var oldPane = host.querySelector(".set-pane"), scroller = host.parentNode;
+        var keep = settingsShown === fam.key;
+        var paneTop = keep && oldPane ? oldPane.scrollTop : 0;
+        var outerTop = keep && scroller ? scroller.scrollTop : 0;
         var active = document.activeElement;
         var focusKey = active && host.contains(active) ? active.getAttribute("data-skey") : null;
         var caret = focusKey && active.type === "text" ? [active.selectionStart, active.selectionEnd] : null;
+        settingsShown = fam.key;
 
-        var name = settingsOwner();
-        var charRows = st.rows.filter(function (r) { return r.tier === "character"; });
-        var defRows = charRows.filter(function (r) { return r.set_default && r["default"] !== undefined; });
-        var acctRows = st.rows.filter(function (r) { return r.tier === "account"; });
-        var differing = charRows.filter(settingsDiffers).length;
-        if (settingsTab === "defaults" && !defRows.length) settingsTab = "character";
+        var body = fam.scope === "char" ? settingsCharPane(fam)
+            : fam.scope === "dev" ? settingsClientPane(fam.client)
+            : [el("p", { class: "set-scope", text: "Shared by every character on your account, in every session." })]
+                .concat(settingsGameList(fam, "set"));
+        var pane = el("section", { class: "set-pane", "aria-label": fam.label }, [
+            el("div", { class: "set-pane-h" }, [
+                el("button", {
+                    type: "button", class: "set-back", "data-skey": "back", "aria-label": "All settings",
+                    onclick: function () { settingsNav = true; renderSettings(); }
+                }, [biSvg("chevron-left"), el("span", { text: "Settings" })]),
+                el("h3", { class: "set-title", text: fam.label }),
+                // The character/new-characters toggle already names the scope.
+                body[0].classList.contains("set-edit") ? null
+                    : el("span", { class: "set-chip" }, [biSvg(SETTINGS_SCOPES[fam.scope].icon), el("span", { text: settingsScopeLabel(fam.scope) })])
+            ])
+        ].concat(body));
 
-        var tabs = [
-            { key: "character", label: name, icon: "person" },
-            defRows.length ? { key: "defaults", label: "New characters", icon: "person-plus" } : null,
-            { key: "account", label: "Account", icon: "people" }
-        ].filter(Boolean);
-        var seg = el("div", { class: "set-tabs" }, el("div", {
-            class: "ac-seg ac-seg--wrap", role: "radiogroup", "aria-label": "Whose settings"
-        }, tabs.map(function (t) {
-            var id = "set-tab-" + t.key;
-            return [
-                el("input", {
-                    type: "radio", class: "btn-check", name: "set-tab", id: id,
-                    "data-skey": "tab:" + t.key, checked: settingsTab === t.key,
-                    onchange: function () {
-                        settingsTab = t.key;
-                        settingsCopyArmed = false;
-                        try { localStorage.setItem("ishar.settingsTab", t.key); } catch (e) {}
-                        renderSettings();
-                        if (scroller) scroller.scrollTop = 0;
-                    }
-                }),
-                el("label", { class: "ac-seg__item", "for": id }, [biSvg(t.icon), el("span", { text: t.label })])
-            ];
-        }).reduce(function (a, b) { return a.concat(b); }, [])));
-
-        var body = [];
-        if (settingsTab === "character") {
-            body.push(el("p", { class: "set-scope", text:
-                "Only " + name + ". Each new character starts from your New characters defaults instead." }));
-            if (differing && defRows.length) {
-                body.push(el("p", { class: "set-legend" }, [
-                    el("span", { class: "set-dot" }), settingsCount(differing) +
-                    " from your new-character defaults."
-                ]));
-            }
-            body = body.concat(settingsSections(charRows, "set"));
-            if (st.toggles.length) {
-                body.push(el("section", { class: "set-sec" }, [
-                    el("h3", { class: "ap-h", text: "Channels & modes" }),
-                    el("div", { class: "set-list" }, st.toggles.map(settingsToggleNode))
-                ]));
-            }
-        } else if (settingsTab === "defaults") {
-            body.push(el("p", { class: "set-scope", text:
-                "What every new character starts with — the only settings that carry into a new season. " +
-                "Changing them never touches " + name + " or any other existing character." }));
-            if (differing) {
-                body.push(el("div", { class: "set-copy" }, [
-                    el("span", { class: "set-legend" }, [
-                        el("span", { class: "set-dot" }), settingsCount(differing) +
-                        " from " + name + "'s settings."
-                    ]),
-                    el("button", {
-                        type: "button", class: "hud-btn" + (settingsCopyArmed ? " armed" : ""),
-                        "data-skey": "copy",
-                        text: settingsCopyArmed ? "Confirm: overwrite " + differing + " default" + (differing === 1 ? "" : "s")
-                            : "Use " + name + "'s settings",
-                        onclick: function () {
-                            if (!settingsCopyArmed) { settingsCopyArmed = true; renderSettings(); }
-                            else settingsCopyToDefaults();
-                        }
-                    })
-                ]));
-            }
-            body = body.concat(settingsSections(defRows, "def"));
-        } else {
-            body.push(el("p", { class: "set-scope", text:
-                "Shared by every character on your account, in every session." }));
-            body = body.concat(settingsSections(acctRows, "set"));
-        }
-
-        fill(host, el("div", { class: "set" }, [seg].concat(body)));
-        if (scroller) scroller.scrollTop = top;
+        fill(host, el("div", { class: "set" + (settingsNav ? " set--nav" : "") }, [settingsNavNode(fams, fam), pane]));
+        pane.scrollTop = paneTop;
+        if (scroller) scroller.scrollTop = outerTop;
         if (focusKey) {
             var again = host.querySelector('[data-skey="' + focusKey.replace(/["\\]/g, "\\$&") + '"]');
             if (again && !again.disabled) {
@@ -6365,8 +6478,11 @@
     }
 
     function setSheet(name) {
+        overlayClosed(sheetName, name);
         sheetName = name;
-        var title = "";
+        var app = overlayByKey(name);
+        var title = app ? app.title : "";
+        if (dom.sheet) dom.sheet.setAttribute("data-app", name || "");
         PANELS.forEach(function (n) {
             var p = document.getElementById("panel-" + n);
             if (p) p.classList.toggle("sheet-active", n === name);
@@ -6376,9 +6492,9 @@
                 // Overlay apps keep one name on both form factors ("Character",
                 // not the dock's abbreviated "Char"); persistent panes fall back
                 // to their dock label.
-                if (n === name) {
-                    var ov = overlayByKey(n), l = b.querySelector("span");
-                    title = ov ? ov.title : (l ? l.textContent : n);
+                if (n === name && !app) {
+                    var l = b.querySelector("span");
+                    title = l ? l.textContent : n;
                 }
             }
         });
@@ -6389,7 +6505,7 @@
         // Overlay apps (abilities/who/gear/character/professions/map) render on
         // open and clear their unread dot — covers the abilities cooldown/mana
         // re-grey too, so no special-case is needed here.
-        if (overlayByKey(name)) { overlayByKey(name).render(); markOverlayUnread(name, false); }
+        if (app) { app.render(); markOverlayUnread(name, false); }
     }
     // Chat is a persistent right-column pane on desktop (always visible while the
     // right column is open), a dock sheet on phones.
@@ -6469,6 +6585,7 @@
         S.quests = []; S.questMarkers = null;
         S.season = null; S.achievements = null;
         S.settings = null; clearSettingsPending(); settingsDraft = {};
+        refreshSettings();
         S.tgtHostile = null; S.tgtFriendly = null;
         S.adminCaps = null; S.builder = null; S.whoExtra = null;
         S.zones = null; S.adminPanel = null; S.adminStat = null;
@@ -6493,6 +6610,7 @@
         if (opts.onLayoutChange) api.onLayoutChange = opts.onLayoutChange;
         if (opts.onComm) api.onComm = opts.onComm;
         if (opts.onVitals) api.onVitals = opts.onVitals;
+        if (opts.client && typeof opts.client === "object") api.client = opts.client;
         if (opts.spriteUrl) spriteUrl = String(opts.spriteUrl);
         if (opts.biUrl) biUrl = String(opts.biUrl);
         if (opts.skillIcons && typeof opts.skillIcons === "object") curatedIcons = opts.skillIcons;
@@ -6991,5 +7109,5 @@
         setConnected(true);
     }
 
-    window.IsharHUD = { init: init, onGmcp: onGmcp, reset: reset, setConnected: setConnected, setReplaying: setReplaying, completions: completions, cycleTarget: cycleTarget, keyHelp: keyHelp, demo: demo, registerMap: registerMap, openOverlay: openOverlay, overlayAvailable: overlayAvailable };
+    window.IsharHUD = { init: init, onGmcp: onGmcp, reset: reset, setConnected: setConnected, setReplaying: setReplaying, completions: completions, cycleTarget: cycleTarget, keyHelp: keyHelp, demo: demo, registerMap: registerMap, toggleSettings: toggleSettings, refreshSettings: refreshSettings };
 })();

@@ -219,7 +219,7 @@ strict env/service allowlist).
 ### Adding a hotkey or a client command
 
 The web client's keys and `/` commands live in one **key registry**, rendered
-by the **Keys & commands** panel (gear menu, `F1`, or `/keys`) and by `/help`.
+by **Settings ▸ Keys & commands** (the gear, `F1`, or `/keys`) and by `/help`.
 A binding that isn't in the registry is undiscoverable — so add the row in the
 same change:
 
@@ -228,6 +228,11 @@ same change:
 - Action bar, combat and overlay apps → `keyHelp()` in
   `apps/connect/static/js/hud.js` (overlay rows generate from `OVERLAYS` — a
   new overlay documents itself).
+
+A new *setting* — client or game — goes in the Settings screen
+(`renderSettings` in `hud.js`; client ones via `CLIENT_FAMILIES` and the
+`client` bridge in `connect.html`). Game settings need no web change at all:
+they arrive in the `Char.Settings` feed.
 
 Hotkey families, to keep new bindings coherent: `Ctrl`+letter opens overlay
 apps, `Alt`+letter/digit *acts* (bar slots, target, attack, order), `F1` opens

@@ -28,7 +28,7 @@
             #connect-app.hud-off #hud-right,
             #connect-app.hud-off #hud-hotbar,
             #connect-app.hud-off #hud-dock,
-            #connect-app.hud-off #hud-sheet,
+            #connect-app.hud-off #hud-sheet:not([data-app="settings"]),
             #connect-app.hud-off #hud-menu,
             #connect-app.hud-off #rose-overlay,
             #connect-app.hud-off #rose-toggle,
@@ -66,9 +66,10 @@
                     title="Search the scrollback" aria-label="Search the scrollback">
                 {% bi "search" %}
             </button>
-            <button class="hud-btn hud-btn--icon" type="button" id="settings-btn"
-                    aria-expanded="false" aria-controls="settings-pop"
-                    title="Client settings" aria-label="Client settings">
+            {# .overlay-opener: exempt from the overlay's outside-click dismissal. #}
+            <button class="hud-btn hud-btn--icon overlay-opener" type="button" id="settings-btn"
+                    aria-haspopup="dialog" aria-controls="hud-overlay"
+                    title="Settings (Ctrl+,)" aria-label="Settings (Ctrl+,)">
                 {% bi "gear" %}
             </button>
             <button class="hud-btn hud-btn--icon" type="button" id="font-dec"
@@ -98,73 +99,6 @@
                 <span>Reconnect</span>
             </button>
         </div>
-        {# The gear menu: a door to the game's own settings (the Settings #}
-        {# overlay, Char.Settings), then the client's — persisted per device #}
-        {# and mirrored by /settings. #}
-        <div id="settings-pop" hidden>
-            {# .overlay-opener: exempt from the overlay's outside-click dismissal. #}
-            <button type="button" class="setting-link overlay-opener" id="game-settings-btn" hidden>
-                {% bi "toggles" %}
-                <span>Game settings</span>
-                <kbd class="setting-kbd">Ctrl+,</kbd>
-            </button>
-            <div class="setting-group-h">This device</div>
-            <label class="setting-row">
-                <input type="checkbox" data-setting="keepInput">
-                <span>Keep command in input after send</span>
-            </label>
-            <label class="setting-row">
-                <input type="checkbox" data-setting="stack">
-                <span>Chain commands with ; (see /help)</span>
-            </label>
-            <label class="setting-row">
-                <input type="checkbox" data-setting="titleBadge">
-                <span>Unread count in the tab title</span>
-            </label>
-            {# Group hidden when the browser has no Notification API (e.g. iOS Safari outside a PWA). #}
-            <div class="setting-group setting-notify-group">
-                <div class="setting-group-h">Notify while the tab is hidden</div>
-                <label class="setting-row setting-notify">
-                    <input type="checkbox" data-setting="notifyTells">
-                    <span>On a tell, reply, or whisper</span>
-                </label>
-                <label class="setting-row setting-notify">
-                    <input type="checkbox" data-setting="notifyBeep">
-                    <span>On a game beep</span>
-                </label>
-                <label class="setting-row setting-notify">
-                    <input type="checkbox" data-setting="notifyHit">
-                    <span>When you take damage</span>
-                </label>
-                <div class="setting-row setting-notify setting-row-inline">
-                    <input type="checkbox" id="set-notifyHealth" data-setting="notifyHealth">
-                    <label for="set-notifyHealth">When HP falls below</label>
-                    <input type="number" class="setting-num" id="set-healthThreshold"
-                           data-setting-num="healthThreshold" min="1" max="99" step="5"
-                           inputmode="numeric" aria-label="Low-health notify threshold, percent">
-                    <label for="set-healthThreshold" class="setting-suffix">%</label>
-                </div>
-            </div>
-            <div class="setting-group">
-                <button type="button" class="setting-link" id="keys-btn"
-                        aria-haspopup="dialog" aria-expanded="false" aria-controls="keys-pop">
-                    {% bi "keyboard" %}
-                    <span>Keys &amp; commands</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    {# The keyboard/command reference. Filled by JS from the key registry — #}
-    {# hotkeys and client commands are declared once and rendered here and by /help. #}
-    <div id="keys-pop" role="dialog" aria-modal="true" aria-labelledby="keys-pop-title" tabindex="-1" hidden>
-        <div class="keys-head">
-            <span class="keys-title" id="keys-pop-title">Keys &amp; commands</span>
-            <button type="button" class="sheet-close" id="keys-close" aria-label="Close">
-                {% bi "x-lg" %}
-            </button>
-        </div>
-        <div id="keys-body"></div>
     </div>
 
     <!-- Left column: a scrolling panel stack with the compass rose pinned to the
@@ -313,11 +247,6 @@
                         title="Achievements (Ctrl+H)" aria-label="Achievements (Ctrl+H)">
                     {% bi "award" %}
                 </button>
-                <button type="button" class="micro-btn" data-overlay="settings" hidden
-                        aria-pressed="false" aria-haspopup="dialog" aria-controls="hud-overlay"
-                        title="Settings (Ctrl+,)" aria-label="Settings (Ctrl+,)">
-                    {% bi "toggles" %}
-                </button>
                 {# Staff overlays — revealed only by Admin.Caps (updateMicro). #}
                 <button type="button" class="micro-btn" data-overlay="zones" hidden
                         aria-pressed="false" aria-haspopup="dialog" aria-controls="hud-overlay"
@@ -443,10 +372,6 @@
         <button type="button" data-panel="achievements" aria-pressed="false" hidden>
             {% bi "award" %}
             <span>Awards</span>
-        </button>
-        <button type="button" data-panel="settings" aria-pressed="false" hidden>
-            {% bi "toggles" %}
-            <span>Settings</span>
         </button>
         <button type="button" data-panel="zones" aria-pressed="false" hidden>
             {% bi "globe2" %}
@@ -597,7 +522,7 @@
         savedInput = "";
     }
 
-    // --- Client settings (persisted; surfaced in the gear menu) ---
+    // --- Client settings (persisted; the "This device" families in Settings) ---
     // notify* fire a desktop Notification only while the tab is hidden (the HUD
     // already surfaces this state when the tab is focused). healthThreshold is
     // the percent for the low-health notify, stored as a number.
@@ -1805,7 +1730,7 @@
 
     // --- Keys & commands registry ---
     // Every key this page binds and every "/" command it handles, declared
-    // once. The reference panel (gear menu ▸ Keys & commands, or /keys) and
+    // once. The reference (Settings ▸ Keys & commands, F1, or /keys) and
     // /help both render it, so a binding is discoverable the moment it lands
     // here — a hotkey wired without a row is an undiscoverable hotkey.
     // The HUD's own keys come from hud.js keyHelp() and splice in between;
@@ -1821,7 +1746,7 @@
                 { keys: ["PageUp", "PageDown"], desc: "Scroll the terminal by a page" },
                 { keys: ["Ctrl+Shift+F"], desc: "Search the scrollback — Enter jumps to the next match, Shift+Enter the previous" },
                 { keys: ["Ctrl+L"], desc: "Clear the terminal" },
-                { keys: ["F1"], desc: "Open this reference (so does the gear menu ▸ Keys & commands)" },
+                { keys: ["F1"], desc: "Open this reference (it lives in Settings ▸ Keys & commands)" },
                 { keys: ["Esc"], desc: "Close the open window, popover, or search bar" }
             ]
         },
@@ -1853,7 +1778,7 @@
                 { cmd: "/unalias <name>", desc: "Remove an alias" },
                 { cmd: "/stack on|off", desc: "Chain commands typed with ; (\"open door;n;look\" sends three)" },
                 { cmd: "/mirror all|<names>|off", desc: "Type to several sessions at once" },
-                { cmd: "/settings", desc: "Print the client settings (the gear menu changes them; game settings are the Settings app)" },
+                { cmd: "/settings", desc: "Print this device's client settings (the gear, or Ctrl+,, opens all settings)" },
                 { cmd: "/clear", desc: "Clear the terminal" },
                 { cmd: "//<text>", desc: "Send a line that starts with a literal /" }
             ],
@@ -1878,7 +1803,7 @@
     // The terminal rendering of the registry — the same rows the panel shows.
     var KEY_COL = 25;
     function printKeyReference() {
-        sysln("Keys & commands — the gear menu ▸ Keys & commands (or /keys) shows this as a panel.");
+        sysln("Keys & commands — F1 or /keys shows this in Settings.");
         keyGroups().forEach(function(g) {
             sysln("");
             sysln(g.title);
@@ -1905,7 +1830,7 @@
                 printKeyReference();
                 break;
             case "keys":
-                openKeysPop();
+                window.IsharHUD.toggleSettings("dev:keys");
                 break;
             case "clear":
                 if (focusedSession) focusedSession.term.clear();
@@ -1967,7 +1892,7 @@
                 if (arg === "on" || arg === "off") {
                     settings.stack = arg === "on";
                     saveSettings();
-                    syncSettingsPop();
+                    window.IsharHUD.refreshSettings();
                 }
                 sysln("Command stacking is " + (settings.stack ? "on" : "off")
                     + " (\"open door;n;look\" sends three commands).");
@@ -1997,8 +1922,7 @@
                 break;
             }
             case "settings":
-                sysln("Game settings (autoloot, verbose, wimpy, prompt…): Ctrl+, or the gear menu.");
-                sysln("Client settings (change via the gear menu):");
+                sysln("This device's client settings (the gear, or Ctrl+,, opens every setting):");
                 sysln("  keep input after send:  " + (settings.keepInput ? "on" : "off"));
                 sysln("  ; command stacking:     " + (settings.stack ? "on" : "off"));
                 sysln("  unread title badge:     " + (settings.titleBadge ? "on" : "off"));
@@ -2059,6 +1983,44 @@
         commandInput.focus();
     });
 
+    // --- Settings ---
+    // The gear opens the HUD's Settings screen; the client's own settings
+    // reach it through this bridge as its "This device" families.
+    var NOTIFY_KEYS = ["notifyTells", "notifyBeep", "notifyHit", "notifyHealth"];
+    var clientSettings = {
+        get: function(key) { return settings[key]; },
+        // `done` fires once the value has settled — a notify toggle waits on
+        // the browser's permission prompt and stays off unless it is granted.
+        set: function(key, value, done) {
+            if (!(key in settings)) return;
+            if (key === "healthThreshold") {
+                settings[key] = clampThreshold(value);
+            } else if (NOTIFY_KEYS.indexOf(key) !== -1 && value
+                    && "Notification" in window && Notification.permission !== "granted") {
+                settings[key] = false;
+                Notification.requestPermission().then(function(p) {
+                    settings[key] = p === "granted";
+                    saveSettings();
+                    done();
+                });
+            } else {
+                settings[key] = !!value;
+                if (key === "titleBadge" && !value) clearTitleBadge();
+            }
+            saveSettings();
+            done();
+        },
+        // No Notification API at all on e.g. iOS Safari outside a PWA.
+        notifyState: function() {
+            if (!("Notification" in window)) return "unsupported";
+            return Notification.permission === "denied" ? "denied" : "ok";
+        },
+        keys: buildKeysPanel
+    };
+    document.getElementById("settings-btn").addEventListener("click", function() {
+        window.IsharHUD.toggleSettings();
+    });
+
     // --- HUD integration ---
     // HUD widgets act by sending plain-text commands (the server ignores
     // inbound GMCP) or by pre-filling the input line for the player to edit.
@@ -2092,6 +2054,7 @@
             },
             onComm: onComm,
             onVitals: onVitals,
+            client: clientSettings,
             spriteUrl: "{% static 'img/game-icons.svg' %}",
             biUrl: "{% static 'bootstrap-icons/bootstrap-icons.svg' %}",
             skillIcons: (function() {
@@ -2362,86 +2325,9 @@
     document.getElementById("search-next").addEventListener("click", function() { doSearch(1); });
     document.getElementById("search-close").addEventListener("click", closeSearch);
 
-    // --- Settings (gear) popover ---
-    var settingsBtn = document.getElementById("settings-btn");
-    var settingsPop = document.getElementById("settings-pop");
-    var NOTIFY_KEYS = ["notifyTells", "notifyBeep", "notifyHit", "notifyHealth"];
-    if (!("Notification" in window)) {
-        // No Notification API (e.g. iOS Safari outside a PWA): hide the whole
-        // notifications group — none of it can work.
-        var notifyGroup = settingsPop.querySelector(".setting-notify-group");
-        if (notifyGroup) notifyGroup.style.display = "none";
-    }
-    var gameSettingsBtn = document.getElementById("game-settings-btn");
-    gameSettingsBtn.addEventListener("click", function() {
-        closeSettingsPop();
-        if (window.IsharHUD) window.IsharHUD.openOverlay("settings");
-    });
-    function syncSettingsPop() {
-        gameSettingsBtn.hidden = !(window.IsharHUD && window.IsharHUD.overlayAvailable("settings"));
-        settingsPop.querySelectorAll("input[data-setting]").forEach(function(cb) {
-            cb.checked = !!settings[cb.getAttribute("data-setting")];
-        });
-        settingsPop.querySelectorAll("input[data-setting-num]").forEach(function(num) {
-            num.value = String(settings[num.getAttribute("data-setting-num")]);
-        });
-    }
-    function closeSettingsPop() {
-        if (settingsPop.hidden) return;
-        settingsPop.hidden = true;
-        settingsBtn.setAttribute("aria-expanded", "false");
-    }
-    settingsBtn.addEventListener("click", function() {
-        if (settingsPop.hidden) {
-            syncSettingsPop();
-            settingsPop.hidden = false;
-            settingsBtn.setAttribute("aria-expanded", "true");
-        } else {
-            closeSettingsPop();
-        }
-    });
-    settingsPop.addEventListener("change", function(e) {
-        // The numeric threshold input.
-        var num = e.target.closest("input[data-setting-num]");
-        if (num) {
-            var nkey = num.getAttribute("data-setting-num");
-            var val = clampThreshold(num.value);
-            settings[nkey] = val;
-            num.value = String(val);   // reflect any clamping back to the field
-            saveSettings();
-            return;
-        }
-        var cb = e.target.closest("input[data-setting]");
-        if (!cb) return;
-        var key = cb.getAttribute("data-setting");
-        if (NOTIFY_KEYS.indexOf(key) !== -1 && cb.checked
-                && "Notification" in window && Notification.permission !== "granted") {
-            // Flip on only once the browser actually grants permission.
-            settings[key] = false;
-            cb.checked = false;
-            Notification.requestPermission().then(function(p) {
-                settings[key] = p === "granted";
-                saveSettings();
-                syncSettingsPop();
-            });
-            return;
-        }
-        settings[key] = cb.checked;
-        saveSettings();
-        if (key === "titleBadge" && !cb.checked) clearTitleBadge();
-    });
-    document.addEventListener("click", function(e) {
-        if (settingsPop.hidden) return;
-        if (settingsPop.contains(e.target) || settingsBtn.contains(e.target)) return;
-        closeSettingsPop();
-    });
-
-    // --- Keys & commands panel ---
-    // Renders keyGroups() into a dialog over the terminal. Built on every open,
-    // so the HUD rows reflect whether the interface is currently up.
-    var keysBtn = document.getElementById("keys-btn");
-    var keysPop = document.getElementById("keys-pop");
-    var keysBody = document.getElementById("keys-body");
+    // --- Keys & commands reference ---
+    // Renders keyGroups() into Settings ▸ Keys & commands. Built on every
+    // render, so the HUD rows reflect whether the interface is currently up.
 
     function keyNote(text, cls) {
         var p = document.createElement("p");
@@ -2491,8 +2377,7 @@
         return row;
     }
 
-    function buildKeysPanel() {
-        while (keysBody.firstChild) keysBody.removeChild(keysBody.firstChild);
+    function buildKeysPanel(keysBody) {
         var hudOff = app.classList.contains("hud-off");
         keyGroups().forEach(function(g) {
             var sec = document.createElement("section");
@@ -2509,30 +2394,6 @@
             keysBody.appendChild(sec);
         });
     }
-
-    function closeKeysPop() {
-        if (keysPop.hidden) return;
-        keysPop.hidden = true;
-        keysBtn.setAttribute("aria-expanded", "false");
-        commandInput.focus();
-    }
-
-    function openKeysPop() {
-        closeSettingsPop();
-        buildKeysPanel();
-        keysPop.hidden = false;
-        keysBtn.setAttribute("aria-expanded", "true");
-        keysBody.scrollTop = 0;
-        keysPop.focus();
-    }
-
-    keysBtn.addEventListener("click", openKeysPop);
-    document.getElementById("keys-close").addEventListener("click", closeKeysPop);
-    document.addEventListener("click", function(e) {
-        if (keysPop.hidden) return;
-        if (keysPop.contains(e.target) || keysBtn.contains(e.target)) return;
-        closeKeysPop();
-    });
 
     // --- Character picker (the topbar "+") ---
     // Lists the account's characters from /connect/characters/; picking one
@@ -2688,13 +2549,11 @@
         // and the browser's own F1 (a help site) is no loss mid-fight.
         if (e.key === "F1" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
             e.preventDefault();
-            if (keysPop.hidden) openKeysPop(); else closeKeysPop();
+            window.IsharHUD.toggleSettings("dev:keys");
             return;
         }
         if (e.key === "Escape") {
-            if (!keysPop.hidden) { closeKeysPop(); return; }
             if (!searchBar.hidden) { closeSearch(); return; }
-            if (!settingsPop.hidden) { closeSettingsPop(); return; }
             if (sessionPop && !sessionPop.hidden) { closeSessionPop(); return; }
             if (!historyPop.hidden) { closeHistoryPop(); commandInput.focus(); return; }
             return;
