@@ -107,6 +107,33 @@
                 </dl>
             </div>
 
+{% if undelivered %}
+            <div class="ac-panel">
+                <div class="ac-panel__h">{% bi "broadcast" %} Delivery</div>
+                <p class="ac-panel__hint">Discord and GitHub side-effects the game server has not delivered yet.</p>
+                <div class="d-grid gap-2">
+{% for task in undelivered %}
+{% if task.is_failed %}
+                    <div class="ac-note ac-note--danger" role="alert">
+                        {% bi "x-octagon" %}
+                        <span><strong>{{ task.get_action_display }}</strong> failed after {{ task.attempts }} attempt{{ task.attempts|pluralize }}{% if task.last_error %}: {{ task.last_error }}{% endif %}</span>
+                    </div>
+{% elif task.is_retrying %}
+                    <div class="ac-note ac-note--warn" role="status">
+                        {% bi "arrow-repeat" %}
+                        <span><strong>{{ task.get_action_display }}</strong> retrying, {{ task.attempts }} attempt{{ task.attempts|pluralize }} so far{% if task.last_error %}: {{ task.last_error }}{% endif %}</span>
+                    </div>
+{% else %}
+                    <div class="ac-note" role="status">
+                        {% bi "hourglass-split" %}
+                        <span><strong>{{ task.get_action_display }}</strong> queued {{ task.created_at|naturaltime }}</span>
+                    </div>
+{% endif %}
+{% endfor %}
+                </div>
+            </div>
+{% endif %}
+
             <div class="ac-panel">
                 <div class="ac-panel__h">{% bi "lightning-charge" %} Actions</div>
                 <div class="d-grid gap-2" id="action-panel">
