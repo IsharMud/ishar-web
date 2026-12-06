@@ -110,5 +110,15 @@ class FeedbackSyncTask(models.Model):
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}: {self.action} #{self.feedback_id}"
 
+    @property
+    def is_failed(self) -> bool:
+        """Parked by the daemon: it will not be retried."""
+        return self.status == SyncStatus.ERROR
+
+    @property
+    def is_retrying(self) -> bool:
+        """Still pending, but at least one delivery attempt has failed."""
+        return self.status == SyncStatus.PENDING and self.attempts > 0
+
     def __str__(self) -> str:
         return f"{self.get_action_display()} on #{self.feedback_id} ({self.status})"

@@ -5,7 +5,7 @@ from django.views.generic.detail import DetailView
 
 from apps.core.views.mixins import EternalRequiredMixin, NeverCacheMixin
 
-from ..models import Feedback
+from ..models import Feedback, SyncStatus
 
 
 class FeedbackDetailView(EternalRequiredMixin, NeverCacheMixin, DetailView):
@@ -23,5 +23,8 @@ class FeedbackDetailView(EternalRequiredMixin, NeverCacheMixin, DetailView):
         )
         # Reports this one has been marked a duplicate of / by.
         context["duplicates"] = self.object.duplicates.all().order_by("-id")
+        context["undelivered"] = self.object.sync_tasks.exclude(
+            status=SyncStatus.DONE
+        )
         context["is_god"] = self.request.user.is_god()
         return context
