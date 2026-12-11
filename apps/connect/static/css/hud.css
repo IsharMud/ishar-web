@@ -4,9 +4,17 @@
  * The session owns the viewport. Desktop is a three-region dashboard —
  * individually collapsible side columns around a terminal that always gets the
  * leftover space; the compass rose is pinned to the bottom of the left column.
- * Phones are terminal-first: panels live behind a thumb-reach bottom dock and
- * open one at a time as a bottom sheet, plus a translucent tap-to-move rose
- * overlaid on the terminal. In .hud-off the grid collapses to just the terminal.
+ * Phones are the whole screen and have two postures (the "Phone shell" section
+ * at the end): Play — a thumb deck (d-pad + action bar) under the terminal and
+ * five dock tabs whose panels open in a sheet — and Type (.kb), where the deck
+ * yields to the keyboard. A phone held sideways (.land) puts the deck on two
+ * rails beside an 80-column terminal. In .hud-off the grid collapses to just
+ * the terminal.
+ *
+ * "Phone" is one media query, repeated verbatim wherever a rule forks:
+ *   (max-width: 767.98px), (pointer: coarse) and (max-height: 540px)
+ * — narrow, or short and touch-first (a phone on its side is wider than 768px).
+ * hud.js mqMobile carries the same string; .land / .kb are set by connect.html.
  *
  * Colors come from the shared design tokens (--ac-*, defined in
  * apps/core/static/css/style.css and loaded on every page — see
@@ -30,7 +38,6 @@
     --hud-hostile: var(--ac-danger);
     --hud-friendly: var(--ac-ok);
     --hud-group: #3fb6a8;
-    --hud-dock-h: 3.5rem;
     /* Map terrain fills (hud-map.js reads these once via getComputedStyle —
        canvas needs literals). Muted and desaturated on purpose: the map is
        background; amber (current room / path) is the only thing that pops.
@@ -92,21 +99,18 @@ body.connect-page #content { padding: .5rem !important; }
 .hud-off #hud-sheet:not([data-app="settings"]),
 .hud-off #hud-overlay:not([data-app="settings"]),
 .hud-off #hud-menu,
-.hud-off #rose-overlay,
-.hud-off #rose-toggle,
 .hud-off .col-toggle,
 .hud-off #hud-xpstrip,
 .hud-off #vitals-bar { display: none; }
 
-@media (max-width: 767.98px) {
-    #connect-app { gap: 4px; }
+@media (max-width: 767.98px), (pointer: coarse) and (max-height: 540px) {
     #connect-app.hud-on #hud-left,
     #connect-app.hud-on #hud-right { display: none; }
 }
 
 /* Desktop: collapsible columns around the terminal. */
-@media (min-width: 768px) {
-    #hud-dock, #hud-sheet, #rose-overlay, #rose-toggle { display: none !important; }
+@media (min-width: 768px) and (min-height: 540.02px), (min-width: 768px) and (pointer: fine) {
+    #hud-dock, #hud-sheet { display: none !important; }
     #connect-app.hud-on {
         grid-template-columns: minmax(200px, 235px) minmax(0, 1fr) minmax(220px, 260px);
         grid-template-rows: auto minmax(0, 1fr);
@@ -207,21 +211,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 .v-moon { color: var(--hud-moon); font-weight: 700; font-size: 1.05em; line-height: 1; cursor: default; }
 .v-moon.is-down { color: var(--hud-moon-down); }
 
-@media (max-width: 767.98px) {
-    #hud-topbar { gap: 8px; }
-    .status-text, .v-targets, .ui-toggle-label,
-    .topbar-actions .col-toggle { display: none; }
-    /* The hour and the sky stay at every width — they drive play. The long
-       date and the static race/class line are what give way; the tab still
-       names the character and the Status pane still has the rest. */
-    .v-clock-date, .v-sub { display: none; }
-    .v-bars { order: 6; flex-basis: 100%; min-width: 0; flex-wrap: wrap; gap: 6px; }
-    /* Tabs are the whole phone multiplay story — keep them tappable but
-       let long names give way first. */
-    .sess-tab__btn { max-width: 6rem; padding-top: 4px; padding-bottom: 4px; }
-    .sess-tab__x { padding-top: 4px; padding-bottom: 4px; }
-}
-
 /* ----- Vitals / XP bars ----- */
 .vbar { display: flex; align-items: center; gap: 5px; flex: 1 1 110px; min-width: 110px; max-width: 260px; }
 .vbar-label { font-size: .7rem; font-weight: 700; color: var(--ac-dim); width: 26px; }
@@ -239,10 +228,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 .vbar-text {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     font-size: .68rem; font-weight: 700; text-shadow: 0 0 2px #000, 0 0 2px #000;
-}
-@media (max-width: 767.98px) {
-    .vbar { min-width: 96px; }
-    .vbar-track { height: 14px; }
 }
 
 /* Hunger / thirst reserve icon riding the end of the HP (food) and MV (water)
@@ -390,10 +375,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 }
 #command-form.mirror-armed #command-input::placeholder { color: var(--ac-warn); opacity: .9; }
 #scroll-bottom-btn { position: absolute; bottom: 8px; right: 12px; z-index: 10; opacity: .9; font-size: .8rem; }
-@media (max-width: 767.98px) {
-    #command-form { gap: 6px; }
-    .send-label { display: none; }
-}
 
 /* Recent-commands popover + gear settings popover. */
 #history-pop {
@@ -600,8 +581,8 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     background: var(--ac-bg); touch-action: none; cursor: grab;
 }
 .map-tip-anchor { position: absolute; pointer-events: none; visibility: hidden; }
-/* In the phone sheet the map shares the viewport with the dock. */
-#hud-sheet .map-big { height: 46vh; }
+/* In the phone sheet the map fills what the sheet gives it. */
+#hud-sheet .map-big { height: calc(var(--app-h, 100dvh) * .72 - 7rem); }
 
 /* Note editor popover (above the overlay window, below #hud-menu's tier). */
 .map-note-pop {
@@ -702,34 +683,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
    fixed compass above it (the panel is pinned to the column bottom). */
 .named-row { min-height: 1.9rem; align-items: center; }
 .exit.ud, .exit.named { padding: 4px 8px; }
-
-/* ----- Mobile tap-to-move rose overlay ----- */
-#rose-overlay {
-    position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
-    z-index: 15; padding: 4px;
-    background: rgba(12, 12, 13, .35);
-    border: 1px solid rgba(255, 170, 119, .25); border-radius: var(--ac-radius-sm);
-    opacity: .42; transition: opacity .15s ease;
-}
-#rose-overlay[hidden] { display: none; }
-#rose-overlay:focus-within, #rose-overlay:active { opacity: .96; }
-#rose-overlay .compass.overlay { max-width: none; grid-template-columns: repeat(3, 30px); gap: 2px; }
-#rose-overlay .exit {
-    padding: 6px 0; font-size: .68rem; background: rgba(28, 28, 34, .8);
-    border-color: rgba(255, 255, 255, .12);
-}
-#rose-overlay .exit.none { color: var(--ac-dim); background: rgba(28, 28, 34, .4); border-color: rgba(255, 255, 255, .06); opacity: .5; }
-#rose-overlay .exit.hub { background: transparent; border-color: transparent; }
-#rose-overlay .ud-row { margin-top: 2px; gap: 2px; }
-#rose-overlay .exit.ud { padding: 5px 8px; font-size: .64rem; }
-#rose-toggle {
-    position: absolute; top: 6px; right: 6px; z-index: 16;
-    display: none; opacity: .6;
-}
-#rose-toggle[aria-pressed="true"] { color: var(--ac-accent); opacity: .85; }
-@media (max-width: 767.98px) {
-    #connect-app.hud-on #rose-toggle { display: inline-flex; }
-}
 
 /* ----- Occupants ----- */
 .occ-list { list-style: none; margin: 0; padding: 0; }
@@ -854,7 +807,7 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     margin: 0 0 6px; font-size: .68rem; font-weight: 700;
     text-transform: uppercase; letter-spacing: .08em; color: var(--ac-dim);
 }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (min-height: 540.02px), (min-width: 768px) and (pointer: fine) {
     .char-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); column-gap: 20px; align-items: start; }
     .char-col:first-child { border-right: 1px solid var(--ac-border); padding-right: 20px; }
 }
@@ -985,9 +938,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     color: var(--hud-event); font-variant-numeric: tabular-nums;
 }
 .self-aff.debuff .self-aff-chip { color: var(--ac-danger); border-color: rgba(214, 75, 75, .5); }
-@media (max-width: 767.98px) {
-    .v-affects { order: 7; flex-basis: 100%; max-width: none; padding-left: 0; border-left: 0; }
-}
 @media (prefers-reduced-motion: no-preference) {
     .self-aff.alarm { animation: self-aff-pulse 1.2s ease-in-out infinite; }
     @keyframes self-aff-pulse {
@@ -1245,6 +1195,12 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
    hidden — the dock is the phone's micro-menu. */
 #hud-actionrow { display: flex; gap: 8px; align-items: center; flex: none; min-width: 0; }
 #hud-actionrow #hud-hotbar { flex: 1 1 auto; min-width: 0; }
+/* #hud-act / #hud-acthead box only in the phone deck; here the attack cluster,
+   the bar tools (lock + pager) and the bar are plain siblings in the row. */
+#hud-act, #hud-acthead { display: contents; }
+#hud-bartools { display: flex; gap: 5px; flex: none; }
+#hud-bartools:empty { display: none; }
+#hud-pad, #sug-strip, #topbar-more, .ta-label, .topbar-actions .ta-site, .skill-name { display: none; }
 
 /* ----- Attack cluster: the attack/assist tile + the ⚔ target chip it fires at.
    Heads the action row; the chip is the phone's target readout (the vitals
@@ -1306,7 +1262,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     background: var(--hud-event); pointer-events: none;
 }
 .micro-strip[hidden] { display: none; }
-@media (max-width: 767.98px) { #hud-micro { display: none; } .atk-tgt { max-width: 7rem; } }
 
 /* ----- Overlay window (micro-menu apps, desktop) ----- */
 #hud-overlay {
@@ -1583,109 +1538,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 .hud-btn-accent[aria-pressed="false"]:hover { background: var(--ac-wash); }
 .col-toggle[aria-pressed="true"] { color: var(--ac-accent); background: var(--ac-wash); border-color: rgba(255, 170, 119, .45); }
 
-/* ----- Phone dock ----- */
-#hud-dock {
-    display: none;
-    min-height: var(--hud-dock-h);
-    gap: 2px;
-    padding: .25rem .25rem calc(.25rem + env(safe-area-inset-bottom, 0px));
-    background: var(--ac-panel);
-    border: 1px solid var(--ac-border);
-    border-radius: var(--ac-radius-sm);
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-#hud-dock::-webkit-scrollbar { display: none; }
-@media (max-width: 767.98px) {
-    #connect-app.hud-on #hud-dock { display: flex; }
-}
-#hud-dock button {
-    position: relative;
-    flex: 1 1 2.3rem; min-width: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    padding: 4px 2px;
-    background: transparent; color: var(--ac-dim);
-    border: 0; border-radius: var(--ac-radius-sm);
-    font-size: .58rem; font-weight: 700; text-transform: uppercase; letter-spacing: .02em;
-    cursor: pointer;
-}
-/* Shrink to fit all tabs on narrow phones instead of pushing Chat/Who off the
-   scroll edge; labels ellipsize rather than overflow. */
-#hud-dock button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#hud-dock button .bi { width: 1.1rem; height: 1.1rem; }
-/* Overlay-app tabs are availability-gated by hud.js (no professions → no tab);
-   display:flex above would otherwise defeat the hidden attribute. */
-#hud-dock button[hidden] { display: none; }
-#hud-dock button[aria-pressed="true"] { color: var(--ac-accent); background: var(--ac-elev); }
-
-#hud-dock button.unread::after {
-    content: ""; position: absolute; top: 4px; right: 8px;
-    width: .45rem; height: .45rem; border-radius: 50%;
-    background: var(--ac-accent);
-}
-/* Tracked-spell expiry alarm on the phone dock: a spell about to drop raises a
-   caution dot on the Tracked button — the ambient warning the panel can't be
-   while it's off-screen. Distinct (caution, pulsing) from the amber unread dot. */
-#hud-dock button.alarm::after {
-    content: ""; position: absolute; top: 4px; right: 8px;
-    width: .5rem; height: .5rem; border-radius: 50%;
-    background: var(--ac-warn); box-shadow: 0 0 5px 1px rgba(255, 136, 0, .7);
-}
-@media (prefers-reduced-motion: no-preference) {
-    #hud-dock button.alarm::after { animation: dock-alarm 1.2s ease-in-out infinite; }
-    @keyframes dock-alarm { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-}
-
-/* ----- Phone bottom sheet ----- */
-#hud-sheet {
-    position: fixed; z-index: 1035;
-    left: .4rem; right: .4rem;
-    bottom: calc(var(--hud-dock-h) + .8rem + env(safe-area-inset-bottom, 0px));
-    max-height: 55vh;
-    max-height: 55dvh;
-    display: flex; flex-direction: column;
-    background: var(--ac-panel);
-    border: 1px solid var(--ac-border-2);
-    border-radius: var(--ac-radius);
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, .55);
-}
-#hud-sheet[hidden] { display: none; }
-.sheet-head {
-    position: relative; flex: none;
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px 10px 6px;
-    border-bottom: 1px solid var(--ac-border);
-}
-.sheet-grip {
-    position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
-    width: 36px; height: 3px; border-radius: 999px; background: var(--ac-border-2);
-}
-.sheet-title {
-    font-size: .72rem; font-weight: 700;
-    text-transform: uppercase; letter-spacing: .09em; color: var(--ac-dim);
-}
-.sheet-close {
-    margin-left: auto; padding: 4px 6px; cursor: pointer;
-    background: none; border: 0; color: var(--ac-dim);
-}
-.sheet-close:hover { color: var(--ac-text); }
-.sheet-close .bi { width: .9rem; height: .9rem; }
-#hud-sheet-body { overflow-y: auto; min-height: 0; padding: 2px 0 4px; }
-#hud-sheet-body .panel {
-    display: none;
-    background: transparent; border: 0; border-radius: 0;
-    padding: 2px 4px 12px;
-}
-#hud-sheet-body .panel.sheet-active { display: block; }
-/* In the sheet the panel header is always expanded context; keep it readable. */
-#hud-sheet-body .panel-h { border-bottom-color: var(--ac-border); }
-/* The sheet body is the scroll container (not .ab-scroll), so pin the ability
-   search + filter chips to the top instead of letting them scroll out of view. */
-#hud-sheet-body .ab-controls,
-#hud-sheet-body .ab-chips {
-    position: sticky; top: 0; z-index: 1; background: var(--ac-panel);
-}
-
 /* ----- Focus (keyboard) ----- */
 .hud-btn:focus-visible, .exit:focus-visible, .skill:focus-visible,
 #hud-dock button:focus-visible,
@@ -1720,9 +1572,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     .panel-h-toggle { padding: 10px 8px; }
     #command-input { padding: 9px 10px; }
     #send-btn { padding: 10px 12px; }
-    #hud-dock button { min-height: 2.9rem; }
-    #rose-overlay .exit { min-height: 44px; padding: 0; }
-    #rose-overlay .compass.overlay { grid-template-columns: repeat(3, 44px); }
 }
 
 /* ----- Quest Log (OVERLAYS app "quests", Ctrl+Q) -----
@@ -1788,14 +1637,11 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 .qtr-step.complete { color: var(--ac-ok); }
 .qtr-step-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qtr-step-count { flex: none; font-variant-numeric: tabular-nums; }
-@media (max-width: 767.98px) {
+@media (max-width: 767.98px), (pointer: coarse) and (max-height: 540px) {
     /* Phones: a slim count pill by default (renderQuestTracker starts
-       collapsed), raised above the tap-to-move compass (z 15) so the
-       whole pill stays tappable where their corners meet; expanded, the
-       card drops below the compass so it never covers an exit button. */
-    #quest-tracker { width: min(220px, 58vw); font-size: .7rem; z-index: 16; }
+       collapsed). */
+    #quest-tracker { width: min(220px, 58vw); font-size: .7rem; }
     #quest-tracker.collapsed .qtr-title { display: none; }
-    #quest-tracker:not(.collapsed) { top: 10.5rem; max-height: calc(100% - 11.5rem); }
     #quest-tracker .qtr-head { min-height: 34px; }
 }
 .hud-off #quest-tracker { display: none; }
@@ -1948,10 +1794,11 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 .hud-admin #hud-attack,
 .hud-admin #hud-xpstrip,
 .hud-admin #hud-hotbar,
+.hud-admin #hud-bartools,
+.hud-admin .more-tile[data-panel="tracked"],
 .hud-admin #panel-group,
 .hud-admin #panel-tracked,
-.hud-admin #hud-dock button[data-panel="group"],
-.hud-admin #hud-dock button[data-panel="tracked"] { display: none; }
+.hud-admin #hud-dock button[data-panel="group"] { display: none; }
 
 /* Who as the right column's pinned pane — the slot Tracked vacates. */
 .hud-admin #hud-right #panel-who {
@@ -2034,7 +1881,7 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 }
 .zn-fill { display: block; height: 100%; background: var(--ac-ok); opacity: .8; }
 .zn-status { flex: none; min-width: 4.5em; text-align: right; color: var(--ac-dim); font-size: .66rem; font-variant-numeric: tabular-nums; }
-@media (max-width: 767.98px) {
+@media (max-width: 767.98px), (pointer: coarse) and (max-height: 540px) {
     /* Phone: no meter, and flags/status wrap under the name — the row may
        take two lines but the sheet never scrolls sideways. */
     .zn-track { display: none; }
@@ -2055,7 +1902,6 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 }
 #hud-overlay[data-app="settings"] #hud-overlay-body { flex: 1 1 auto; display: flex; padding: 0; overflow: hidden; }
 #hud-overlay-body #panel-settings.overlay-active { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
-#hud-sheet[data-app="settings"] { max-height: 72vh; max-height: 72dvh; }
 #panel-settings > .set { margin: 0; }
 #hud-overlay-body .set {
     flex: 1 1 auto; min-height: 0;
@@ -2231,8 +2077,347 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     50% { opacity: .35; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .vbar-fill, .hud-btn, #rose-overlay { transition: none; }
+    .vbar-fill, .hud-btn { transition: none; }
     .status-connecting .status-dot { animation: none; }
     .sess-dot--connecting, .sess-tab--bell .sess-tab__dot { animation: none; }
     .eng-fill, .season-bar-fill { transition: none; }
+}
+
+/* =====================================================================
+   Phone shell (docs/design/decisions.md, "The phone client has two
+   postures"). Everything below is phone-only.
+   ===================================================================== */
+@media (max-width: 767.98px), (pointer: coarse) and (max-height: 540px) {
+    /* The session is the whole screen. The site navbar folds into the topbar
+       menu; connect.html pins the app to the visual viewport (so the keyboard
+       resizes it, never covers it) and publishes its height as --app-h. */
+    body.connect-page > header { display: none; }
+    #connect-app {
+        position: fixed; left: 0; right: 0; top: 0; height: 100dvh;
+        gap: 0; background: var(--ac-bg);
+        --k: 46px;
+    }
+    #connect-app.hud-on {
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        grid-template-areas: "topbar" "center" "sheet" "dock";
+    }
+
+    /* ----- Vitals strip. One line out of combat; the foe bar, extra
+       resources and affects wrap beneath it only when they exist. The rest
+       of the topbar (sessions, date, season, tools, the site link) stays
+       folded until the ⋯ button opens it (.menu-open). ----- */
+    #hud-topbar {
+        gap: 4px 6px; padding: 4px 6px; align-items: flex-start;
+        background: var(--ac-panel); border-bottom: 1px solid var(--ac-border);
+    }
+    #connection-status { order: 0; height: 22px; }
+    .status-text, .v-identity, .v-targets, .topbar-actions .col-toggle, .ui-toggle-label { display: none; }
+    .v-bars { order: 1; flex: 1 1 0; min-width: 0; gap: 4px; }
+    .vbar { flex: 1 1 28%; min-width: 0; max-width: none; gap: 3px; }
+    .vbar.hp .vbar-label, .vbar.mp .vbar-label, .vbar.mv .vbar-label { display: none; }
+    .vbar-track { height: 22px; border-radius: 4px; }
+    .vbar-text { font-size: .72rem; word-spacing: -.22em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .vbar.tgt { flex: 1 1 50%; }
+    .vbar.mm, .vbar.edge { flex: 1 1 40%; }
+    .vbar.tgt .vbar-track, .vbar.mm .vbar-track, .vbar.edge .vbar-track { height: 14px; }
+    .vbar.tgt .vbar-label, .vbar.mm .vbar-label, .vbar.edge .vbar-label { width: auto; }
+    .v-world { display: contents; }
+    .v-clock { order: 2; height: 22px; align-items: center; font-size: .72rem; }
+    .v-moons { order: 3; height: 22px; gap: 2px; font-size: .68rem; }
+    @media (max-width: 379.98px) { .v-moons { display: none; } }
+    .topbar-actions { display: contents; }
+    #topbar-more { order: 4; display: inline-flex; height: 24px; padding: 0 9px; }
+    #topbar-more[aria-expanded="true"] { color: var(--ac-accent); border-color: var(--ac-accent); }
+    #reconnect-btn { order: 5; height: 24px; padding: 0 8px; font-size: .72rem; }
+    .topbar-actions > :not(#topbar-more):not(#reconnect-btn),
+    .v-clock-date, .v-season, .v-tension, .v-event, #session-add { display: none; }
+    /* One character needs no tab row; two or more keep it on screen. */
+    #session-tabs { order: 10; flex-basis: 100%; }
+    #session-tabs:not(:has(.sess-tab + .sess-tab)) { display: none; }
+    .sess-tab__btn { max-width: 7rem; padding-top: 5px; padding-bottom: 5px; }
+    .sess-tab__x { padding-top: 5px; padding-bottom: 5px; }
+    .v-affects { order: 11; flex-basis: 100%; max-width: none; padding-left: 0; border-left: 0; }
+    .v-affects:empty { display: none; }
+
+    /* The opened menu takes the first line (clock, date, the ⋯ itself, which
+       must not move under the thumb); the bars drop to the next. */
+    #hud-topbar.menu-open .v-bars { order: 6; flex-basis: 100%; }
+    #hud-topbar.menu-open #topbar-more { margin-left: auto; }
+    #hud-topbar.menu-open #session-tabs { display: flex; flex: 1 1 0; }
+    #hud-topbar.menu-open #session-add { display: inline-flex; order: 10; }
+    #hud-topbar.menu-open .v-clock-date,
+    #hud-topbar.menu-open .v-season,
+    #hud-topbar.menu-open .v-tension,
+    #hud-topbar.menu-open .v-event { display: inline-block; order: 20; font-size: .76rem; }
+    #hud-topbar.menu-open .topbar-actions > .hud-btn:not(.col-toggle):not(#topbar-more):not(#reconnect-btn) {
+        display: inline-flex; order: 30; flex: 1 1 40%; min-height: 44px; justify-content: flex-start;
+    }
+    #hud-topbar.menu-open .ta-label, #hud-topbar.menu-open .ui-toggle-label { display: inline; }
+    #hud-topbar.menu-open .ta-site { text-decoration: none; }
+
+    /* ----- Centre column: terminal, XP hairline, input, deck ----- */
+    #hud-center { gap: 0; }
+    #terminal-container { border-radius: 0; }
+    #hud-xpstrip, #hud-adminstrip { order: 1; }
+    #hud-xpstrip .xp-label { display: none; }
+    #hud-xpstrip .xp-track { height: 3px; border: 0; border-radius: 0; }
+    .map-walk { order: 1; margin: 0; border-radius: 0; }
+    #command-form {
+        order: 2; flex-wrap: wrap; gap: 6px; padding: 5px 6px;
+        background: var(--ac-panel); border-top: 1px solid var(--ac-border);
+    }
+    #command-input { min-width: 0; }
+    .send-label, #hud-micro { display: none; }
+
+    /* ----- The deck: left thumb moves (d-pad), right thumb acts (attack
+       row + the action bar's ten slots). Cells are --k tall. ----- */
+    #hud-actionrow {
+        order: 3; align-items: stretch; gap: 8px; padding: 6px;
+        background: var(--ac-bg); border-top: 1px solid var(--ac-border);
+    }
+    #hud-pad { display: flex; flex-direction: column; flex: 4 1 0; min-width: 0; }
+    .pad-grp { display: none; }
+    .pad-grid {
+        display: grid; gap: 3px;
+        grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--k);
+        grid-template-areas: "nw n ne u" "w look e d" "sw s se named";
+    }
+    .pad-nw { grid-area: nw; } .pad-n { grid-area: n; } .pad-ne { grid-area: ne; }
+    .pad-w { grid-area: w; } .pad-look { grid-area: look; } .pad-e { grid-area: e; }
+    .pad-sw { grid-area: sw; } .pad-s { grid-area: s; } .pad-se { grid-area: se; }
+    .pad-u { grid-area: u; } .pad-d { grid-area: d; } .pad-named { grid-area: named; }
+    .pad-k {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        min-width: 0; margin: 0; padding: 0; cursor: pointer;
+        font-family: inherit; font-size: .8rem; font-weight: 700;
+        color: var(--ac-text); background: var(--ac-elev);
+        border: 1px solid var(--ac-border-2); border-radius: var(--ac-radius-sm);
+        touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    }
+    .pad-k .bi { width: .95rem; height: .95rem; }
+    .pad-k:active { border-color: var(--ac-accent); background: var(--ac-wash); }
+    .pad-k:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: 1px; }
+    .pad-k.none { cursor: default; color: var(--ac-dim); background: var(--ac-panel); border-color: var(--ac-border); opacity: .4; }
+    .pad-look { color: var(--ac-accent); background: var(--ac-wash); border-color: rgba(255, 170, 119, .5); }
+    .pad-sub {
+        max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: .56rem; font-weight: 700; letter-spacing: .02em; color: var(--ac-dim);
+    }
+
+    #hud-act { display: flex; flex-direction: column; gap: 3px; flex: 5 1 0; min-width: 0; }
+    #hud-acthead { display: flex; gap: 3px; height: var(--k); }
+    #hud-attack, #hud-bartools { display: contents; }
+    #hud-acthead .skill { flex: 0 0 calc((100% - 12px) / 5); }
+    .atk-chip { flex: 1 1 0; }
+    .atk-tgt {
+        flex: 1 1 0; max-width: none; padding: 0 8px; text-align: left; font-size: .72rem;
+        border-radius: var(--ac-radius-sm);
+    }
+    .atk-tgt.hostile { border-radius: var(--ac-radius-sm) 0 0 var(--ac-radius-sm); }
+    .atk-x { min-width: 34px; padding: 0 8px; border-radius: 0 var(--ac-radius-sm) var(--ac-radius-sm) 0; }
+    #hud-hotbar {
+        display: grid; gap: 3px; padding: 0; overflow: visible;
+        grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--k);
+    }
+    #hud-actionrow .skill {
+        width: auto; height: auto; min-width: 0; flex-direction: column; gap: 1px;
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
+    /* A held slot tracks the thumb onto its menu; the page must not pan. */
+    #hud-hotbar .skill { touch-action: none; }
+    #hud-actionrow .skill .skill-icon { width: 22px; height: 22px; }
+    #hud-actionrow .skill-key { display: none; }
+    #hud-actionrow .skill--pager .skill-key, #hud-actionrow .skill--empty .skill-key { display: block; }
+    .skill-name {
+        display: block; max-width: 100%; padding: 0 2px; overflow: hidden; white-space: nowrap;
+        font-size: .54rem; font-weight: 700; line-height: 1.1; color: var(--ac-dim); pointer-events: none;
+    }
+    .hud-admin #hud-act { display: none; }
+
+    /* ----- Dock: five fixed tabs ----- */
+    #connect-app.hud-on #hud-dock { display: flex; }
+    #hud-dock {
+        gap: 2px; min-height: 3.1rem;
+        padding: 2px 4px calc(2px + env(safe-area-inset-bottom, 0px));
+        background: var(--ac-panel); border-top: 1px solid var(--ac-border);
+    }
+    #hud-dock button {
+        position: relative; flex: 1 1 0; min-width: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        padding: 4px 2px; cursor: pointer;
+        background: transparent; color: var(--ac-dim);
+        border: 0; border-radius: var(--ac-radius-sm);
+        font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    }
+    #hud-dock button .bi { width: 1.15rem; height: 1.15rem; }
+    #hud-dock button[hidden] { visibility: hidden; display: flex; }
+    #hud-dock button[aria-pressed="true"] { color: var(--ac-accent); }
+    #hud-dock button.unread::after, #hud-dock button.alarm::after {
+        content: ""; position: absolute; top: 5px; left: calc(50% + 8px);
+        width: .45rem; height: .45rem; border-radius: 50%; background: var(--ac-accent);
+    }
+    /* A tracked spell about to drop: caution, distinct from the amber unread dot. */
+    #hud-dock button.alarm::after { background: var(--ac-warn); box-shadow: 0 0 5px 1px rgba(255, 136, 0, .7); }
+
+    /* ----- Sheet: a panel takes the deck's place; the terminal keeps
+       scrolling in what is left above it. ----- */
+    #hud-sheet {
+        grid-area: sheet; display: flex; flex-direction: column; min-height: 0;
+        height: calc(var(--app-h, 100dvh) * .58);
+        background: var(--ac-panel); border-top: 1px solid var(--ac-border-2);
+        border-radius: var(--ac-radius) var(--ac-radius) 0 0;
+    }
+    #hud-sheet[hidden] { display: none; }
+    #hud-sheet[data-app="settings"], #hud-sheet[data-app="map"] { height: calc(var(--app-h, 100dvh) * .72); }
+    #connect-app.sheet-open #hud-actionrow,
+    #connect-app.sheet-open #command-form,
+    #connect-app.sheet-open #hud-xpstrip { display: none; }
+    .sheet-head {
+        position: relative; flex: none;
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 10px 6px; border-bottom: 1px solid var(--ac-border);
+    }
+    .sheet-grip {
+        position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+        width: 36px; height: 3px; border-radius: 999px; background: var(--ac-border-2);
+    }
+    .sheet-title {
+        font-size: .72rem; font-weight: 700;
+        text-transform: uppercase; letter-spacing: .09em; color: var(--ac-dim);
+    }
+    #hud-sheet-body { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding: 2px 0 4px; }
+    #hud-sheet-body .panel {
+        display: none;
+        background: transparent; border: 0; border-radius: 0;
+        padding: 2px 4px 12px;
+    }
+    #hud-sheet-body .panel.sheet-active { display: block; }
+    #hud-sheet-body .panel-h { border-bottom-color: var(--ac-border); }
+    /* The sheet body is the scroll container (not .ab-scroll), so the ability
+       search + filter chips pin to its top. */
+    #hud-sheet-body .ab-controls,
+    #hud-sheet-body .ab-chips {
+        position: sticky; top: 0; z-index: 1; background: var(--ac-panel);
+    }
+    /* More: the launcher grid for every app without a dock tab. */
+    .more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 4px; }
+    .more-tile {
+        position: relative; min-height: 72px; margin: 0; padding: 8px 4px; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+        font-family: inherit; font-size: .72rem; font-weight: 600; text-align: center;
+        color: var(--ac-text); background: var(--ac-elev);
+        border: 1px solid var(--ac-border-2); border-radius: var(--ac-radius-sm);
+    }
+    .more-tile .bi { width: 1.3rem; height: 1.3rem; color: var(--ac-accent); }
+    .more-tile:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: 2px; }
+    .more-tile.unread::after, .more-tile.alarm::after {
+        content: ""; position: absolute; top: 7px; right: 7px;
+        width: .5rem; height: .5rem; border-radius: 50%; background: var(--ac-accent);
+    }
+    .more-tile.alarm::after { background: var(--ac-warn); }
+    /* A slid-onto row of a held slot's menu. */
+    .menu-item.hot { background: var(--ac-wash); color: var(--ac-accent-2); }
+
+    /* ----- Type posture (.kb): the keyboard is up, so everything a thumb
+       would use is under it. Vitals, terminal, completions and the input
+       remain. ----- */
+    #connect-app.kb #hud-actionrow,
+    #connect-app.kb.hud-on #hud-dock,
+    #connect-app.kb #hud-xpstrip,
+    #connect-app.kb .v-affects { display: none; }
+    #sug-strip { display: flex; align-items: center; gap: 6px; order: -1; flex: 1 0 100%; min-width: 0; }
+    #sug-strip[hidden] { display: none; }
+    #sug-done { flex: none; gap: 2px; }
+    #sug-done .bi + .bi { width: .7rem; height: .7rem; }
+    #sug-chips { flex: 1 1 0; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    #sug-chips::-webkit-scrollbar { display: none; }
+    .sug-chip {
+        flex: none; height: 34px; margin: 0; padding: 0 12px; cursor: pointer; white-space: nowrap;
+        font-family: var(--bs-font-monospace, monospace); font-size: .82rem;
+        color: var(--ac-text); background: var(--ac-elev);
+        border: 1px solid var(--ac-border-2); border-radius: 999px;
+    }
+    .sug-chip:first-child { color: var(--ac-accent-2); background: var(--ac-wash); border-color: rgba(255, 170, 119, .5); }
+    .sug-chip.hist { color: var(--ac-dim); background: var(--ac-elev); border-color: var(--ac-border-2); }
+
+    /* ----- Landscape (.land): held like a controller. The deck splits onto
+       two rails beside the terminal, whose font connect.html fits to 80
+       columns; the dock rides the topbar row as icons; a panel opens as a
+       side sheet. Width is fixed by orientation, never by posture, so the
+       keyboard opening does not reflow the text. ----- */
+    #connect-app.land { --k: clamp(30px, calc((var(--app-h, 360px) - 156px) / 6), 44px); }
+    #connect-app.land.hud-on {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas: "topbar dock" "center center";
+    }
+    /* Height is the scarce axis here. Line one is always hp / mana / moves
+       (sized to fill it beside the clock and ⋯); whatever else exists — foe,
+       extra resources, affects — shares a single second line. */
+    .land #hud-topbar { padding: 3px 6px; align-items: center; }
+    .land .v-bars { display: contents; }
+    .land .v-bars > * { order: 5; flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+    .land .v-bars > .vbar.hp, .land .v-bars > .vbar.mp, .land .v-bars > .vbar.mv {
+        order: 1; flex: 1 1 calc((100% - 190px) / 3);
+    }
+    .land .v-bars > .vbar-reserve { order: 1; }
+    .land .v-bars > .vbar.tgt { flex: 1 1 110px; }
+    .land .v-bars > .vbar.mm, .land .v-bars > .vbar.edge { flex: 1 1 80px; }
+    .land .vbar .vbar-track, .land #connection-status, .land .v-clock { height: 20px; }
+    .land .v-affects { order: 6; flex: 0 1 auto; flex-wrap: nowrap; overflow: hidden; }
+    .land .v-moons { display: none; }
+    .land #hud-dock { min-height: 0; padding: 2px 4px; border-top: 0; border-bottom: 1px solid var(--ac-border); }
+    .land #hud-dock button { flex: none; width: 42px; }
+    .land #hud-dock button span { display: none; }
+    .land #hud-dock button.unread::after, .land #hud-dock button.alarm::after { top: 2px; }
+    .land #hud-center {
+        display: grid;
+        grid-template-columns: 138px minmax(0, 1fr) 100px;
+        grid-template-rows: minmax(0, 1fr) auto auto auto;
+    }
+    .land #terminal-wrapper { grid-column: 2; grid-row: 1; }
+    .land #hud-xpstrip, .land #hud-adminstrip { grid-column: 2; grid-row: 2; }
+    .land .map-walk { grid-column: 2; grid-row: 3; }
+    .land #command-form { grid-column: 2; grid-row: 4; flex-wrap: nowrap; }
+    .land #sug-strip { order: 1; flex: 0 1 46%; }
+    .land #hud-actionrow { display: contents; }
+    .land #hud-pad {
+        grid-column: 1; grid-row: 1 / -1; flex: none; gap: 6px; padding: 6px;
+        justify-content: space-between; overflow: hidden;
+        background: var(--ac-bg); border-right: 1px solid var(--ac-border);
+    }
+    .land .pad-grp { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
+    .pad-g {
+        display: flex; align-items: center; gap: 5px; width: 100%; min-height: 20px; margin: 0; padding: 0 2px;
+        font-family: inherit; font-size: .68rem; color: var(--ac-text); text-align: left;
+        background: none; border: 0; border-left: 2px solid transparent; cursor: pointer;
+    }
+    .pad-g.tanking { border-left-color: var(--hud-group); }
+    .pad-gn { flex: 0 0 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pad-g .grp-cbar { height: 7px; }
+    .land .pad-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-areas: "nw n ne" "w look e" "sw s se" "u named d";
+    }
+    .land #hud-act {
+        grid-column: 3; grid-row: 1 / -1; flex: none; padding: 6px;
+        justify-content: flex-end; overflow: hidden;
+        background: var(--ac-bg); border-left: 1px solid var(--ac-border);
+    }
+    .land #hud-acthead { flex-wrap: wrap; height: auto; }
+    .land #hud-acthead .skill { flex: 1 1 40%; height: var(--k); }
+    .land #hud-acthead .skill--lock, .land #hud-acthead .skill--pager { height: 28px; }
+    .land .atk-chip { order: -1; flex: 1 0 100%; height: 26px; }
+    .land #hud-hotbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .land #hud-sheet {
+        grid-area: center; justify-self: end; position: relative; z-index: 30;
+        width: min(430px, 58%); height: auto; min-height: 0;
+        border-top: 0; border-left: 1px solid var(--ac-border-2); border-radius: 0;
+        box-shadow: -12px 0 30px rgba(0, 0, 0, .55);
+    }
+    #connect-app.land.sheet-open #hud-actionrow { display: contents; }
+    #connect-app.land.sheet-open #command-form { display: flex; }
+    #connect-app.land.sheet-open #hud-xpstrip:not([hidden]) { display: flex; }
+    #connect-app.land.kb #hud-actionrow { display: none; }
+    #connect-app.land.kb #command-form { grid-column: 1 / -1; }
 }

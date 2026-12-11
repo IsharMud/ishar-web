@@ -131,10 +131,11 @@
     try { if (localStorage.getItem("ishar.roseTab") === "map") roseTab = "map"; } catch (e) {}
     var hudOn = false;
     var sheetName = null;
-    var roseOverlayOn = true;
 
-    // Phone layout = dock + bottom sheet; desktop = columns + tabs.
-    var mqMobile = window.matchMedia("(max-width: 767.98px)");
+    // Phone layout = deck + dock + sheet; desktop = columns + overlay windows.
+    // The second clause is a phone held sideways: wider than the 768px
+    // breakpoint, but short and touch-first. hud.css carries the same query.
+    var mqMobile = window.matchMedia("(max-width: 767.98px), (pointer: coarse) and (max-height: 540px)");
     var mqWide = window.matchMedia("(min-width: 1200px)");
 
     // Panel homes for desktop; sheet order for phones (matches the dock).
@@ -144,7 +145,7 @@
     // Occupants sits last in the scroll — directly above the pinned rose — so
     // the movement (rose) and interaction (occupants) surfaces are together at
     // the bottom, nearest the input.
-    var PANELS = ["inventory", "group", "occupants", "room",
+    var PANELS = ["more", "inventory", "group", "occupants", "room",
                   "tracked", "chat", "train", "abilities", "who",
                   "professions", "map", "quests", "season", "achievements",
                   "settings", "zones", "admin", "inspect"];
@@ -157,7 +158,8 @@
         // so DOM order can't be relied on).
         tracked: "hud-right", chat: "hud-right",
         // Reference surfaces are micro-menu overlays (the bottom sheet on phones).
-        inventory: "hud-overlay-body", train: "hud-overlay-body",
+        // "more" is the phone launcher grid; on desktop it just parks here.
+        more: "hud-overlay-body", inventory: "hud-overlay-body", train: "hud-overlay-body",
         abilities: "hud-overlay-body", who: "hud-overlay-body",
         professions: "hud-overlay-body", map: "hud-overlay-body",
         quests: "hud-overlay-body", season: "hud-overlay-body",
@@ -170,9 +172,9 @@
     // Overlay apps — the micro-menu registry, THE single point of extension
     // for transient HUD surfaces (docs/design/decisions.md 2026-07-17: the
     // HUD extension model). Each entry needs: a [data-overlay=key] button in
-    // #hud-micro, a [data-panel=key] dock button, a #panel-<key> node inside
-    // #hud-overlay-body, and PANELS/PANEL_HOME entries (Settings has no
-    // launcher of its own — the topbar gear opens it). Desktop opens the
+    // #hud-micro, an OVERLAY_ICONS glyph (its tile in the phone's More grid),
+    // a #panel-<key> node inside #hud-overlay-body, and PANELS/PANEL_HOME
+    // entries (Settings has no micro button — the topbar gear opens it). Desktop opens the
     // #hud-overlay window; phones open the same panel in the bottom sheet.
     // Hotkeys are Ctrl+<key>, strict single-modifier — a letter, except
     // Settings, which takes the conventional preferences chord (Ctrl+,).
@@ -1398,18 +1400,18 @@
     // Every cardinal cell is always drawn — a live button when the exit exists,
     // a greyed label when it doesn't — so the click target for a direction sits
     // at a fixed spot and never moves as you travel (Mudlet-style stable rose).
-    function roseGrid(exits, overlay) {
+    function roseGrid(exits) {
         function cell(dir) {
             if (exits[dir] == null) return el("span", { class: "exit none", text: dirLabel(dir) });
             return el("button", { class: "exit", "data-cmd": dir, title: dir + " → " + exits[dir], text: dirLabel(dir) });
         }
-        return el("div", { class: "compass" + (overlay ? " overlay" : "") }, [
+        return el("div", { class: "compass" }, [
             cell("nw"), cell("n"), cell("ne"),
             cell("w"), el("span", { class: "exit hub", text: "◈" }), cell("e"),
             cell("sw"), cell("s"), cell("se")
         ]);
     }
-    function renderRose(container, overlay) {
+    function renderRose(container) {
         var r = S.room, exits = (r && r.exits) || {};
         // Up/Down are also always drawn (greyed when absent), same stability
         // guarantee as the cardinal grid.
@@ -1418,18 +1420,14 @@
             if (exits[dir] != null) return el("button", { class: "exit ud", "data-cmd": dir, text: lbl });
             return el("span", { class: "exit ud none", text: lbl });
         });
-        var kids = [roseGrid(exits, overlay), el("div", { class: "ud-row" }, ud)];
-        if (!overlay) {
-            var named = [];
-            Object.keys(exits).forEach(function (k) {
-                if (!STD_DIRS[k]) named.push(el("button", { class: "exit named", "data-cmd": exitCmd(k), text: k }));
-            });
-            // Always present (a reserved, min-height strip) so a room with named
-            // exits and one without don't change the pane height and shift the
-            // fixed compass on the bottom-pinned desktop layout.
-            kids.push(el("div", { class: "named-row" }, named));
-        }
-        fill(container, kids);
+        var named = [];
+        Object.keys(exits).forEach(function (k) {
+            if (!STD_DIRS[k]) named.push(el("button", { class: "exit named", "data-cmd": exitCmd(k), text: k }));
+        });
+        // The named row is always present (a reserved, min-height strip) so a
+        // room with named exits and one without don't change the pane height
+        // and shift the fixed compass on the bottom-pinned desktop layout.
+        fill(container, [roseGrid(exits), el("div", { class: "ud-row" }, ud), el("div", { class: "named-row" }, named)]);
     }
     function setRoseTab(t) {
         roseTab = t === "map" ? "map" : "rose";
@@ -1443,8 +1441,8 @@
             r && r.area ? el("span", { class: "rose-area dim", text: stripColor(r.area) + (r.environment ? " · " + stripColor(r.environment) : "") }) : null
         ]);
         // The pinned Room panel is a two-tab micro-group (Rose | Map) once the
-        // map module is live; rose-only otherwise. The phone rose overlay is
-        // untouched — its job is tap-to-move, the big map serves phones.
+        // map module is live; rose-only otherwise. Phones move with the deck's
+        // d-pad (renderPad) and open the big map from More.
         var mapOn = !!(mapMod && mapMod.enabled());
         var tab = mapOn ? roseTab : "rose";
         var tabs = null;
@@ -1470,7 +1468,7 @@
         var head = el("div", { class: "rose-head" }, [titles, tabs]);
         var body = el("div", { class: "rose-body" });
         if (tab === "map") mapMod.renderMini(body);
-        else renderRose(body, false);
+        else renderRose(body);
         // The current room's note (map feature) rides the Room panel in both
         // tabs — one quiet clamped line; tap to edit.
         var note = mapOn && mapMod.currentNote ? mapMod.currentNote() : "";
@@ -1480,15 +1478,43 @@
             onclick: function () { mapMod.editCurrentNote(); }
         }) : null;
         fill(dom.room, [head, body, noteRow]);
-        if (dom.roseOverlay) {
-            renderRose(dom.roseOverlay, true);
-            updateRoseOverlay();
-        }
+        renderPad();
     }
-    function updateRoseOverlay() {
-        if (!dom.roseOverlay) return;
-        var show = hudOn && roseOverlayOn && mqMobile.matches;
-        dom.roseOverlay.hidden = !show;
+    // The phone deck's d-pad. Same stability rule as the rose: all twelve
+    // cells are always drawn at fixed spots, lit only where an exit exists.
+    // The last cell carries named exits ("gate", "portal") — one sends
+    // straight away, several open a menu.
+    var PAD_CELLS = ["nw", "n", "ne", "u", "w", "look", "e", "d", "sw", "s", "se", "named"];
+    function renderPad() {
+        if (!dom.padGrid) return;
+        var exits = (S.room && S.room.exits) || {};
+        var named = Object.keys(exits).filter(function (k) { return !STD_DIRS[k]; });
+        fill(dom.padGrid, PAD_CELLS.map(function (c) {
+            var cls = "pad-k pad-" + c;
+            if (c === "look") {
+                return el("button", { type: "button", class: cls, "data-cmd": "look", "aria-label": "Look" }, biSvg("eye"));
+            }
+            if (c === "named") {
+                if (!named.length) return el("span", { class: cls + " none", "aria-hidden": "true" }, biSvg("door-open"));
+                var one = named.length === 1;
+                return el("button", {
+                    type: "button", class: cls + " menu-opener",
+                    "data-cmd": one ? exitCmd(named[0]) : null, "data-act": one ? null : "pad-named",
+                    "aria-label": one ? "Go " + named[0] : "Other exits"
+                }, [biSvg("door-open"), el("span", { class: "pad-sub", text: one ? named[0] : named.length + " more" })]);
+            }
+            var kids = c === "u" ? [biSvg("arrow-up"), el("span", { class: "pad-sub", text: "Up" })]
+                     : c === "d" ? [biSvg("arrow-down"), el("span", { class: "pad-sub", text: "Down" })]
+                     : dirLabel(c);
+            if (exits[c] == null) return el("span", { class: cls + " none", "aria-hidden": "true" }, kids);
+            return el("button", { type: "button", class: cls, "data-cmd": c, "aria-label": "Go " + (c === "u" ? "up" : c === "d" ? "down" : c) }, kids);
+        }));
+    }
+    function openNamedExits(anchor) {
+        var exits = (S.room && S.room.exits) || {};
+        openMenu("Other exits", Object.keys(exits).filter(function (k) { return !STD_DIRS[k]; }).map(function (k) {
+            return { label: k, cmd: exitCmd(k) };
+        }), anchor);
     }
 
     // ------------------------------------------------------------------
@@ -2274,9 +2300,13 @@
     }
     // The phone can't see the Tracked panel, so a spell about to drop raises a
     // dot on its dock button — the ambient alarm without the panel on-screen.
+    var trackedAlarm = false;
     function markTrackedAlarm(on) {
-        var b = dom.dock && dom.dock.querySelector('button[data-panel="tracked"]');
-        if (b) b.classList.toggle("alarm", !!on);
+        if (trackedAlarm === !!on) return;
+        trackedAlarm = !!on;
+        var t = dom.more && dom.more.querySelector('.more-tile[data-panel="tracked"]');
+        if (t) t.classList.toggle("alarm", trackedAlarm);
+        markMoreTab();
     }
     // Per-second refresh (from the init interval): timers count down, and the
     // soon/alarm state re-evaluates without a feed. In-place so the tile pulse
@@ -2510,6 +2540,26 @@
             }
         }
         fill(dom.group, kids);
+        renderPadGroup(members);
+    }
+    // Landscape phones: the spare height above the d-pad carries party health,
+    // lowest first — the one group fact watched every second. Rows open the
+    // same menu as the Group panel.
+    function renderPadGroup(members) {
+        if (!dom.padGrp) return;
+        var selfName = S.status ? String(S.status.name || "").toLowerCase() : "";
+        var rows = members.map(function (v, i) { return { x: v, i: i }; })
+            .sort(function (a, b) { return grpSortKey(a.x) - grpSortKey(b.x); }).slice(0, 5);
+        fill(dom.padGrp, rows.map(function (r) {
+            var menu = hasRowMenu(r.x, "member", selfName);
+            return el(menu ? "button" : "div", {
+                type: menu ? "button" : null, class: "pad-g" + (r.x.is_tank ? " tanking" : ""),
+                "data-menu": menu ? "grp" : null, "data-gkind": menu ? "member" : null, "data-gidx": menu ? r.i : null
+            }, [
+                el("span", { class: "pad-gn", text: stripColor(String(r.x.name || "")) }),
+                el("span", { class: "grp-cbar" }, el("span", { class: hpTintClass(r.x.hp_pct), style: "width:" + clamp(r.x.hp_pct, 0, 100) + "%" }))
+            ]);
+        }));
     }
     // Your own row never has actions; other members always have at least Tell.
     // An ally is only actionable through its occupant entry — out of the room
@@ -3202,6 +3252,7 @@
         hideTip();                       // a rebuild orphans the tip's anchor
         hotbarNodes = {};
         while (dom.hotbar.firstChild) dom.hotbar.removeChild(dom.hotbar.firstChild);
+        var tools = [];
         var custom = anyAssigned();
         dom.hotbar.classList.toggle("custom", custom);
         // Edit mode only makes sense once there are real slots to move.
@@ -3212,8 +3263,8 @@
         if (custom) {
             var pages = Math.max(1, usedPages());
             hotbarPage = clamp(hotbarPage, 0, pages - 1);
-            dom.hotbar.appendChild(buildLock());
-            if (pages > 1) dom.hotbar.appendChild(buildPager(pages));
+            tools.push(buildLock());
+            if (pages > 1) tools.push(buildPager(pages));
             var base = hotbarPage * SLOTS_PER_PAGE;
             var last = base;   // render through the last filled slot (trim trailing empties)
             for (var i = base; i < base + SLOTS_PER_PAGE; i++) if (slots[i]) last = i;
@@ -3227,6 +3278,9 @@
             });
         }
 
+        // Lock + pager lead the bar on desktop and share the attack row on the
+        // phone deck, so every deck slot cell is a real slot.
+        if (dom.bartools) fill(dom.bartools, tools);
         if (!entries.length) { dom.hotbar.classList.add("empty"); return; }
         dom.hotbar.classList.remove("empty");
         entries.forEach(function (e) { dom.hotbar.appendChild(buildSlot(e, custom)); });
@@ -3270,6 +3324,7 @@
             iconSvg(iconName(s), "gi skill-icon"),
             el("span", { class: "skill-sweep", "aria-hidden": "true" }),
             el("span", { class: "skill-key", text: e.label }),
+            el("span", { class: "skill-name", "aria-hidden": "true", text: nameOf(s.name) }),
             el("span", { class: "skill-cd" })
         ]);
         hotbarNodes["s" + e.idx] = {
@@ -3301,6 +3356,7 @@
         }, [
             iconSvg(hasIcon(v.icon) ? v.icon : itemIcon(v.otype, v.name), "gi skill-icon"),
             el("span", { class: "skill-key", text: e.label }),
+            el("span", { class: "skill-name", "aria-hidden": "true", text: v.name || v.cmd }),
             el("span", { class: "skill-count", hidden: true })
         ]);
         hotbarNodes["i" + e.idx] = {
@@ -3721,6 +3777,7 @@
                 notes: [
                     "A combo only reaches the game when it has something to do: an empty slot, no target, or no follower leaves the browser default alone.",
                     "Every one of these has a tile or chip beside the bar — the phone path. Offensive skills and spells auto-aim at the ⚔ target.",
+                    "On touch, hold a slot for its menu: other targets in the room (or group members, for a heal) lead it — slide onto one and release, or lift and tap.",
                     "Fill the bar with ☆ from Abilities (skills) and Bags (consumables); tap the lock to rearrange slots by tap or drag."
                 ]
             },
@@ -3925,12 +3982,43 @@
     }
     // Dot badge on the app's launchers (micro button + dock button): the feed
     // changed while its window was closed. Same idiom as the chat unread dot.
+    var unreadApps = {};
     function markOverlayUnread(key, on) {
+        if (on) unreadApps[key] = true; else delete unreadApps[key];
         ['#hud-micro button[data-overlay="' + key + '"]',
-         '#hud-dock button[data-panel="' + key + '"]'].forEach(function (sel) {
+         '#connect-app button[data-panel="' + key + '"]'].forEach(function (sel) {
             var b = document.querySelector(sel);
             if (b) b.classList.toggle("unread", !!on);
         });
+        markMoreTab();
+    }
+    // Apps without a dock tab of their own surface their dot on More.
+    function inDock(key) { return !!(dom.dock && dom.dock.querySelector('button[data-panel="' + key + '"]')); }
+    function markMoreTab() {
+        var b = dom.dock && dom.dock.querySelector('button[data-panel="more"]');
+        if (!b) return;
+        b.classList.toggle("unread", Object.keys(unreadApps).some(function (k) { return !inDock(k); }));
+        b.classList.toggle("alarm", trackedAlarm);
+    }
+    // The phone launcher grid behind the dock's More tab: Tracked Spells plus
+    // every overlay app that currently has something to show.
+    var OVERLAY_ICONS = {
+        train: "person-up", abilities: "stars", who: "people", professions: "tools",
+        map: "map", quests: "journal-bookmark", season: "trophy", achievements: "award",
+        settings: "gear", zones: "globe2", admin: "sliders", inspect: "search"
+    };
+    function renderMore() {
+        if (!dom.more) return;
+        function tile(key, title, icon, cls) {
+            return el("button", { type: "button", class: "more-tile" + (cls || ""), "data-panel": key },
+                [biSvg(icon), el("span", { text: title })]);
+        }
+        var tiles = [tile("tracked", "Tracked spells", "hourglass-split", trackedAlarm ? " alarm" : "")];
+        OVERLAYS.forEach(function (o) {
+            if (inDock(o.key) || (o.available && !o.available())) return;
+            tiles.push(tile(o.key, o.title, OVERLAY_ICONS[o.key] || "window", unreadApps[o.key] ? " unread" : ""));
+        });
+        fill(dom.more, el("div", { class: "more-grid" }, tiles));
     }
     // Availability gate: an app with nothing to show hides its launchers
     // entirely (a character with no professions never sees the button).
@@ -3947,6 +4035,7 @@
                 markOverlayUnread(o.key, false);
             }
         });
+        renderMore();
     }
 
     // ------------------------------------------------------------------
@@ -6236,7 +6325,10 @@
             if (an === "order-followers") { orderFollowersAttack(); return; }
             if (an === "cycle-target") { cycleTarget(1); return; }
             if (an === "clear-target") { clearTarget(); return; }
+            if (an === "pad-named") { openNamedExits(act); return; }
         }
+        var tile = e.target.closest(".more-tile[data-panel]");
+        if (tile && dom.app.contains(tile)) { setSheet(tile.getAttribute("data-panel")); return; }
 
         // 2b) Edit mode (unlocked): a tap on a slot rearranges instead of firing —
         // pick a slot, then tap where it should go. Prevents accidental casts.
@@ -6391,7 +6483,10 @@
             openMenu(cds.name || cds.target, componentActions(cds), anchor);
         } else if (kind === "ability") {
             var s2 = skillById(host.getAttribute("data-ability"));
-            if (s2) openMenu(s2.name, abilityActions(s2, anchor), anchor);
+            // On a bar slot the menu sits above the bar, so the live targets go
+            // last — nearest the thumb that is holding the slot.
+            if (s2) openMenu(s2.name, abilityActions(s2, anchor).concat(
+                host.classList.contains("skill") ? slotTargetActions(s2) : []), anchor);
         } else if (kind === "slot") {
             var si = Number(host.getAttribute("data-slot"));
             openMenu("Slot " + slotLabel(si), slotAssignActions(si), anchor);
@@ -6435,7 +6530,90 @@
         var host = e.target.closest("[data-menu]");
         if (!host || !dom.app.contains(host)) return;
         e.preventDefault();
+        if (hold.open) return;   // Android's long-press contextmenu: the hold already opened it
         openHostMenu(host, host);
+    }
+
+    // One-off casts from a bar slot at someone other than the default target:
+    // the room's attackables for an offensive ability, in-room group members
+    // (lowest health first) for a beneficial one.
+    function slotTargetActions(s) {
+        if (!s || (s.type !== "spell" && s.type !== "skill") || abilityBlock(s)) return [];
+        var nm = nameOf(s.name);
+        var base = s.type === "spell" ? "cast '" + nm + "'" : "action " + nm;
+        if (s.target_type === "offensive") {
+            return attackables().slice(0, 4).reverse().map(function (o) {
+                return { label: "→ " + stripColor(o.short_desc || o.keyword), cmd: base + " " + o.handle };
+            });
+        }
+        if (s.target_type !== "defensive") return [];
+        var self = S.status ? firstWord(String(S.status.name || "")).toLowerCase() : "";
+        return ((S.group && S.group.members) || []).filter(function (m) {
+            return m.in_room !== false && firstWord(stripColor(String(m.name || ""))).toLowerCase() !== self;
+        }).sort(function (a, b) { return grpSortKey(a) - grpSortKey(b); }).slice(0, 4).reverse().map(function (m) {
+            var o = groupMemberOcc(m), name = stripColor(String(m.name || ""));
+            return {
+                label: "→ " + name + (m.hp_pct != null ? " · " + m.hp_pct + "%" : "") + (m.is_tank ? " · tank" : ""),
+                cmd: base + " " + (o ? o.handle : firstWord(name))
+            };
+        });
+    }
+
+    // Hold a bar slot (touch): its menu opens under the thumb. Slide onto a
+    // row and release to fire it in one motion, or lift and tap — the menu
+    // stays open either way. A plain tap still fires the slot's default.
+    var hold = { timer: null, btn: null, x: 0, y: 0, open: false, hot: null, swallow: false };
+    function holdReset() {
+        clearTimeout(hold.timer);
+        hold.timer = null;
+        if (hold.hot) hold.hot.classList.remove("hot");
+        hold.hot = null; hold.open = false; hold.btn = null;
+    }
+    function wireSlotHold() {
+        if (!dom.hotbar || !window.PointerEvent) return;
+        dom.hotbar.addEventListener("pointerdown", function (e) {
+            if (e.pointerType === "mouse" || !barLocked) return;
+            var b = e.target.closest(".skill[data-menu]");
+            if (!b) return;
+            holdReset();
+            hold.btn = b; hold.x = e.clientX; hold.y = e.clientY;
+            hold.timer = setTimeout(function () {
+                hold.timer = null;
+                if (!hold.btn || !hold.btn.isConnected) return;
+                openHostMenu(hold.btn, hold.btn);
+                if (!menuOpen) return;
+                hold.open = true; hold.swallow = true;
+                if (navigator.vibrate) navigator.vibrate(8);
+            }, 300);
+        });
+        dom.hotbar.addEventListener("pointermove", function (e) {
+            if (hold.timer && Math.abs(e.clientX - hold.x) + Math.abs(e.clientY - hold.y) > 14) holdReset();
+            if (!hold.open) return;
+            var at = document.elementFromPoint(e.clientX, e.clientY);
+            var item = at && at.closest ? at.closest(".menu-item") : null;
+            if (item && (!dom.menu.contains(item) || item.disabled)) item = null;
+            if (item === hold.hot) return;
+            if (hold.hot) hold.hot.classList.remove("hot");
+            hold.hot = item;
+            if (item) item.classList.add("hot");
+        });
+        dom.hotbar.addEventListener("pointerup", function () {
+            var held = hold.open, pick = held ? hold.hot : null;
+            holdReset();
+            hold.swallow = false;
+            if (pick) pick.click();
+            // Lifting on the slot itself leaves the menu up for a second tap;
+            // the click that lift produces must not cast.
+            hold.swallow = held;
+            setTimeout(function () { hold.swallow = false; }, 400);
+        });
+        dom.hotbar.addEventListener("pointercancel", holdReset);
+        dom.app.addEventListener("click", function (e) {
+            if (!hold.swallow) return;
+            hold.swallow = false;
+            e.stopPropagation();
+            e.preventDefault();
+        }, true);
     }
 
     // Re-render just the panel that owns a collapse key. (Equipment and the
@@ -6474,7 +6652,6 @@
         });
         if (!mobile && sheetName) setSheet(null);
         if (mobile && overlayName) setOverlay(null);
-        updateRoseOverlay();
     }
 
     function setSheet(name) {
@@ -6498,9 +6675,13 @@
                 }
             }
         });
+        var moreTab = dom.dock && dom.dock.querySelector('button[data-panel="more"]');
+        if (moreTab) moreTab.setAttribute("aria-pressed", name && !inDock(name) || name === "more" ? "true" : "false");
+        if (name === "tracked") title = "Tracked spells";
         if (dom.sheet) dom.sheet.hidden = !name;
         if (dom.sheetTitle) dom.sheetTitle.textContent = title;
         dom.app.classList.toggle("sheet-open", !!name);
+        api.onLayoutChange();   // the sheet shares the column with the terminal
         if (name === "chat") { markChatUnread(false); if (dom.chatLog) dom.chatLog.scrollTop = dom.chatLog.scrollHeight; }
         // Overlay apps (abilities/who/gear/character/professions/map) render on
         // open and clear their unread dot — covers the abilities cooldown/mana
@@ -6539,7 +6720,6 @@
             label.textContent = on ? (btn.getAttribute("data-label-on") || "Hide UI") : (btn.getAttribute("data-label-off") || "Show UI");
         }
         if (persist !== false) { try { localStorage.setItem("ishar.hud", on ? "1" : "0"); } catch (e) {} }
-        updateRoseOverlay();
         renderQuestTracker();   // the objectives tracker hides with the HUD
         api.onLayoutChange();
     }
@@ -6551,14 +6731,12 @@
     }
 
     function restorePrefs() {
-        var saved = null, colL = null, colR = null, rose = null;
+        var saved = null, colL = null, colR = null;
         try {
             saved = localStorage.getItem("ishar.hud");
             colL = localStorage.getItem("ishar.colL");
             colR = localStorage.getItem("ishar.colR");
-            rose = localStorage.getItem("ishar.roseOverlay");
         } catch (e) {}
-        roseOverlayOn = rose !== "0";
         setHud(saved !== "0");
         setCol("left", colL != null ? colL === "1" : mqWide.matches, false);
         setCol("right", colR != null ? colR === "1" : true, false);
@@ -6662,7 +6840,15 @@
         dom.sheetBody = document.getElementById("hud-sheet-body");
         dom.sheetTitle = document.getElementById("hud-sheet-title");
         dom.menu = document.getElementById("hud-menu");
-        dom.roseOverlay = document.getElementById("rose-overlay");
+        dom.pad = document.getElementById("hud-pad");
+        if (dom.pad) {
+            dom.padGrp = el("div", { class: "pad-grp" });
+            dom.padGrid = el("div", { class: "pad-grid" });
+            dom.pad.appendChild(dom.padGrp);
+            dom.pad.appendChild(dom.padGrid);
+        }
+        dom.bartools = document.getElementById("hud-bartools");
+        dom.more = document.getElementById("panel-more");
         // One shared tooltip element, created here so no template change is needed.
         dom.tip = document.createElement("div");
         dom.tip.id = "hud-tip";
@@ -6674,6 +6860,7 @@
         dom.app.addEventListener("click", onAppClick);
         dom.app.addEventListener("contextmenu", onAppContext);
         wireHotbarDrag();
+        wireSlotHold();
         buildAttack();
         wireHotkeys();
         wireTooltips();
@@ -6707,15 +6894,6 @@
         });
         var overlayClose = document.getElementById("hud-overlay-close");
         if (overlayClose) overlayClose.addEventListener("click", function () { setOverlay(null); });
-
-        // Mobile rose overlay toggle button.
-        var roseBtn = document.getElementById("rose-toggle");
-        if (roseBtn) roseBtn.addEventListener("click", function () {
-            roseOverlayOn = !roseOverlayOn;
-            try { localStorage.setItem("ishar.roseOverlay", roseOverlayOn ? "1" : "0"); } catch (e) {}
-            roseBtn.setAttribute("aria-pressed", roseOverlayOn ? "true" : "false");
-            updateRoseOverlay();
-        });
 
         // Outside tap dismisses the sheet, the overlay window and any open menu.
         // Launchers outside the micro-menu and dock (the topbar season and

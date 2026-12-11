@@ -30,8 +30,6 @@
             #connect-app.hud-off #hud-dock,
             #connect-app.hud-off #hud-sheet:not([data-app="settings"]),
             #connect-app.hud-off #hud-menu,
-            #connect-app.hud-off #rose-overlay,
-            #connect-app.hud-off #rose-toggle,
             #connect-app.hud-off #vitals-bar { display: none; }
         </style>
 {% endblock includes %}
@@ -65,20 +63,24 @@
             <button class="hud-btn hud-btn--icon" type="button" id="search-btn" aria-pressed="false"
                     title="Search the scrollback" aria-label="Search the scrollback">
                 {% bi "search" %}
+                <span class="ta-label">Search</span>
             </button>
             {# .overlay-opener: exempt from the overlay's outside-click dismissal. #}
             <button class="hud-btn hud-btn--icon overlay-opener" type="button" id="settings-btn"
                     aria-haspopup="dialog" aria-controls="hud-overlay"
                     title="Settings (Ctrl+,)" aria-label="Settings (Ctrl+,)">
                 {% bi "gear" %}
+                <span class="ta-label">Settings</span>
             </button>
             <button class="hud-btn hud-btn--icon" type="button" id="font-dec"
                     title="Smaller terminal text" aria-label="Smaller terminal text">
                 {% bi "zoom-out" %}
+                <span class="ta-label">Smaller text</span>
             </button>
             <button class="hud-btn hud-btn--icon" type="button" id="font-inc"
                     title="Larger terminal text" aria-label="Larger terminal text">
                 {% bi "zoom-in" %}
+                <span class="ta-label">Larger text</span>
             </button>
             <button class="hud-btn hud-btn--icon col-toggle" type="button" id="col-left" aria-pressed="true"
                     title="Toggle the left panels" aria-label="Toggle the left panels">
@@ -94,9 +96,18 @@
                 {% bi "layout-sidebar-inset" %}
                 <span class="ui-toggle-label">Show interface</span>
             </button>
+            <a class="hud-btn ta-site" href="{% url 'index' %}" title="Leave the client for the {{ WEBSITE_TITLE }} site">
+                {% bi "house" %}
+                <span class="ta-label">{{ WEBSITE_TITLE }} site</span>
+            </a>
             <button class="hud-btn" type="button" id="reconnect-btn" style="display: none;" title="Reconnect to {{ WEBSITE_TITLE }}">
                 {% bi "arrow-clockwise" %}
                 <span>Reconnect</span>
+            </button>
+            {# Phones: the strip keeps vitals only; this unfolds the rest of the topbar. #}
+            <button class="hud-btn hud-btn--icon" type="button" id="topbar-more" aria-expanded="false"
+                    aria-controls="hud-topbar" title="Menu" aria-label="Menu">
+                {% bi "three-dots" %}
             </button>
         </div>
     </div>
@@ -116,18 +127,11 @@
     <main id="hud-center">
         <div id="terminal-wrapper">
             <div id="terminal-container"></div>
-            <!-- Phone tap-to-move: a translucent compass overlaid on the terminal,
-               so a thumb can move without hiding the view. Toggleable. -->
-            <div id="rose-overlay" hidden aria-label="Tap-to-move compass"></div>
             <!-- Tracked-quest objectives: the one sanctioned persistent surface
                over the terminal (docs/design/decisions.md, tracked-objectives
                amendment). Collapsible; hidden until a tracked quest is active.
                hud.js renders the whole thing. -->
             <div id="quest-tracker" hidden aria-label="Tracked quest objectives"></div>
-            <button type="button" class="hud-btn hud-btn--icon" id="rose-toggle" aria-pressed="true"
-                    title="Toggle the tap-to-move compass" aria-label="Toggle the tap-to-move compass">
-                {% bi "compass" %}
-            </button>
             <div id="term-search" hidden>
                 <label for="term-search-input" class="visually-hidden">Search scrollback</label>
                 <input type="text" id="term-search-input" placeholder="Search scrollback&hellip;"
@@ -198,8 +202,17 @@
             <!-- Attack cluster (attack/assist + order-followers tiles + ⚔ target
                chip); hud.js builds and maintains it. Alt+A attacks, Alt+O orders
                followers, Alt+T / chip-tap cycles. -->
-            <div id="hud-attack"></div>
-            <div id="hud-hotbar" class="empty"></div>
+            <!-- Phone deck, left half: the live d-pad (hud.js renderPad). -->
+            <div id="hud-pad" aria-label="Movement"></div>
+            <!-- #hud-act / #hud-acthead only box on phones (deck right half /
+               landscape rail); on desktop they are display:contents. -->
+            <div id="hud-act">
+                <div id="hud-acthead">
+                    <div id="hud-attack"></div>
+                    <div id="hud-bartools"></div>
+                </div>
+                <div id="hud-hotbar" class="empty"></div>
+            </div>
             <nav id="hud-micro" aria-label="Overlay windows">
                 <button type="button" class="micro-btn" data-overlay="inventory" hidden
                         aria-pressed="false" aria-haspopup="dialog" aria-controls="hud-overlay"
@@ -278,6 +291,15 @@
                 {% bi "clock-history" %}
             </button>
             <div id="history-pop" hidden></div>
+            <!-- Phone typing posture: tap-to-complete chips above the keyboard
+               (same candidates as Tab), plus the way back to the deck. -->
+            <div id="sug-strip" hidden>
+                <button type="button" class="hud-btn hud-btn--icon" id="sug-done"
+                        title="Hide the keyboard" aria-label="Hide the keyboard">
+                    {% bi "keyboard" %}{% bi "chevron-down" %}
+                </button>
+                <div id="sug-chips"></div>
+            </div>
             {# Multiplay: which character the input drives (2+ sessions only). #}
             <span id="input-chip" hidden aria-live="polite"></span>
             <label for="command-input" class="visually-hidden">Command</label>
@@ -312,78 +334,29 @@
         <section id="panel-chat" class="panel panel-chat"></section>
     </aside>
 
-    <!-- Phone dock: one thumb-reach tab bar over all panels; opens the sheet.
-       Horizontally scrollable, so extra panels are fine. -->
+    <!-- Phone dock: the thumb-reach tab bar; a tab opens its panel in the sheet. -->
     <nav id="hud-dock" aria-label="Game panels">
-        <!-- Persistent panes first (what you monitor), then the reference overlays.
-           Overlay buttons hide until their feed has data (hud.js updateMicro). -->
-        <button type="button" data-panel="room" aria-pressed="false">
-            {% bi "compass" %}
-            <span>Room</span>
-        </button>
+        <!-- Five fixed tabs (positions never move); every other app opens from
+           More (hud.js renderMore). -->
         <button type="button" data-panel="occupants" aria-pressed="false">
-            {% bi "people-fill" %}
+            {% bi "geo-alt" %}
             <span>Here</span>
         </button>
         <button type="button" data-panel="group" aria-pressed="false">
             {% bi "person-hearts" %}
             <span>Group</span>
         </button>
-        <button type="button" data-panel="tracked" aria-pressed="false">
-            {% bi "hourglass-split" %}
-            <span>Tracked</span>
-        </button>
         <button type="button" data-panel="chat" aria-pressed="false">
             {% bi "chat-dots" %}
             <span>Chat</span>
         </button>
-        <button type="button" data-panel="inventory" aria-pressed="false" hidden>
+        <button type="button" data-panel="inventory" aria-pressed="false">
             {% bi "backpack2" %}
             <span>Bag</span>
         </button>
-        <button type="button" data-panel="train" aria-pressed="false" hidden>
-            {% bi "person-up" %}
-            <span>Char</span>
-        </button>
-        <button type="button" data-panel="abilities" aria-pressed="false" hidden>
-            {% bi "stars" %}
-            <span>Skills</span>
-        </button>
-        <button type="button" data-panel="who" aria-pressed="false" hidden>
-            {% bi "people" %}
-            <span>Who</span>
-        </button>
-        <button type="button" data-panel="professions" aria-pressed="false" hidden>
-            {% bi "tools" %}
-            <span>Craft</span>
-        </button>
-        <button type="button" data-panel="map" aria-pressed="false" hidden>
-            {% bi "map" %}
-            <span>Map</span>
-        </button>
-        <button type="button" data-panel="quests" aria-pressed="false" hidden>
-            {% bi "journal-bookmark" %}
-            <span>Quests</span>
-        </button>
-        <button type="button" data-panel="season" aria-pressed="false" hidden>
-            {% bi "trophy" %}
-            <span>Season</span>
-        </button>
-        <button type="button" data-panel="achievements" aria-pressed="false" hidden>
-            {% bi "award" %}
-            <span>Awards</span>
-        </button>
-        <button type="button" data-panel="zones" aria-pressed="false" hidden>
-            {% bi "globe2" %}
-            <span>Zones</span>
-        </button>
-        <button type="button" data-panel="admin" aria-pressed="false" hidden>
-            {% bi "sliders" %}
-            <span>Admin</span>
-        </button>
-        <button type="button" data-panel="inspect" aria-pressed="false" hidden>
-            {% bi "search" %}
-            <span>Inspect</span>
+        <button type="button" data-panel="more" aria-pressed="false">
+            {% bi "grid" %}
+            <span>More</span>
         </button>
     </nav>
 
@@ -409,6 +382,7 @@
             </button>
         </div>
         <div id="hud-overlay-body">
+            <section id="panel-more" class="panel"></section>
             <section id="panel-inventory" class="panel"></section>
             <!-- Character overlay: worn gear beside the stat sheet. Two fill
                targets (hud.js renderEquipment → #char-gear, renderTrain →
@@ -469,7 +443,20 @@
     var inputChip = document.getElementById("input-chip");
     var mirrorBtn = document.getElementById("mirror-btn");
 
-    var isMobile = ("ontouchstart" in window) && window.innerWidth < 768;
+    // "Phone" = narrow, or short and touch-first (a phone on its side); the
+    // same query forks hud.css and hud.js. Live, so a rotation re-evaluates.
+    var mqPhone = window.matchMedia("(max-width: 767.98px), (pointer: coarse) and (max-height: 540px)");
+    var mqCoarse = window.matchMedia("(pointer: coarse)");
+    function isPhone() { return mqPhone.matches; }
+    // A text field focused from a touch means an on-screen keyboard is on its
+    // way. Script-only focus (page load, a session switch) raises none, so it
+    // must not count: focus has to follow a gesture.
+    var lastGesture = 0, kbHint = false;
+    document.addEventListener("pointerdown", function() { lastGesture = Date.now(); }, true);
+    function noteFocus(node) {
+        kbHint = mqCoarse.matches && !!node && Date.now() - lastGesture < 1000 &&
+            (node.tagName === "INPUT" || node.tagName === "TEXTAREA");
+    }
     var isDemo = new URLSearchParams(location.search).has("demo");
     var isAuthed = {{ user.is_authenticated|yesno:"true,false" }};
     // Whether this visitor may open a test-server session (the beta-tier
@@ -492,12 +479,24 @@
     };
 
     // --- Terminal font size (persisted, applied to every session) ---
-    var FONT_MIN = 10, FONT_MAX = 22;
-    var fontSize = isMobile ? 13 : 14;
+    // A phone on its side has its own size: fitted to 80 columns (fitLandFont)
+    // until the player resizes it there, after which their choice sticks.
+    var FONT_MIN = 10, FONT_MAX = 22, LAND_FONT_MIN = 9, LAND_FONT_START = 14;
+    var fontSize = isPhone() ? 13 : 14;
+    var landFont = LAND_FONT_START, landFontChosen = false;
     try {
         var savedFont = parseInt(localStorage.getItem("ishar.fontsize"), 10);
         if (savedFont >= FONT_MIN && savedFont <= FONT_MAX) fontSize = savedFont;
+        var savedLand = parseInt(localStorage.getItem("ishar.fontsize.land"), 10);
+        if (savedLand >= LAND_FONT_MIN && savedLand <= FONT_MAX) { landFont = savedLand; landFontChosen = true; }
     } catch (e) {}
+    function isLand() { return app.classList.contains("land"); }
+    function curFont() { return isLand() ? landFont : fontSize; }
+    // Courier New's hairline strokes wash out at phone sizes; phones take the
+    // platform's own monospace (SF Mono, Droid Sans Mono) instead.
+    var FONT_FAMILY = isPhone()
+        ? "ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', 'DejaVu Sans Mono', monospace"
+        : "'Courier New', Courier, 'Liberation Mono', monospace";
 
     // --- Command history (persisted across page loads; shared by sessions) ---
     var history = [];
@@ -765,8 +764,8 @@
             cursorInactiveStyle: "none",
             disableStdin: true,
             scrollback: 5000,
-            fontSize: fontSize,
-            fontFamily: "'Courier New', Courier, 'Liberation Mono', monospace",
+            fontSize: curFont(),
+            fontFamily: FONT_FAMILY,
             theme: mudTheme,
             convertEol: true
         });
@@ -1571,17 +1570,30 @@
     // empty in canvas mode) and refocus only on a plain left click. Skipped
     // on mobile, where a tap shouldn't pop the on-screen keyboard mid-read.
     terminalContainer.addEventListener("mouseup", function(e) {
-        if (isMobile || e.button !== 0 || !focusedSession) return;
+        if (isPhone() || e.button !== 0 || !focusedSession) return;
         var term = focusedSession.term;
         if (term.hasSelection && term.hasSelection()) return;
         commandInput.focus();
     });
 
-    function adjustFont(delta) {
-        fontSize = Math.max(FONT_MIN, Math.min(FONT_MAX, fontSize + delta));
-        sessions.forEach(function(s) { s.term.options.fontSize = fontSize; });
-        try { localStorage.setItem("ishar.fontsize", String(fontSize)); } catch (e) {}
+    function applyFont() {
+        var px = curFont();
+        sessions.forEach(function(s) { s.term.options.fontSize = px; });
         scheduleFit();
+    }
+    function setFont(px) {
+        if (isLand()) {
+            landFont = Math.max(LAND_FONT_MIN, Math.min(FONT_MAX, px));
+            landFontChosen = true;
+            try { localStorage.setItem("ishar.fontsize.land", String(landFont)); } catch (e) {}
+        } else {
+            fontSize = Math.max(FONT_MIN, Math.min(FONT_MAX, px));
+            try { localStorage.setItem("ishar.fontsize", String(fontSize)); } catch (e) {}
+        }
+        applyFont();
+    }
+    function adjustFont(delta) {
+        setFont(curFont() + delta);
     }
     document.getElementById("font-dec").addEventListener("click", function() { adjustFont(-1); });
     document.getElementById("font-inc").addEventListener("click", function() { adjustFont(1); });
@@ -1593,9 +1605,58 @@
     // Every session's terminal fills the same main slot (hidden ones keep
     // full layout via visibility, not display), so one fit pass sizes all.
     function fitAppHeight() {
-        var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-        var top = app.getBoundingClientRect().top;
-        app.style.height = Math.max(240, Math.floor(vh - top - 8)) + "px";
+        var vv = window.visualViewport;
+        var vh = vv ? vv.height : window.innerHeight;
+        var h;
+        if (isPhone()) {
+            // The app is position:fixed (hud.css) and tracks the *visual*
+            // viewport: an on-screen keyboard shrinks and may offset it
+            // without resizing the layout viewport.
+            h = Math.floor(vh);
+            app.style.top = (vv ? Math.max(0, vv.offsetTop) : 0) + "px";
+        } else {
+            app.style.top = "";
+            h = Math.max(240, Math.floor(vh - app.getBoundingClientRect().top - 8));
+        }
+        app.style.height = h + "px";
+        app.style.setProperty("--app-h", h + "px");
+    }
+
+    // --- Phone postures ---
+    // .land: a phone on its side (deck on two rails, 80-column terminal).
+    // .kb: an on-screen keyboard is up, so the deck yields to it. Detected by
+    // the visual viewport shrinking against the tallest seen in this
+    // orientation, or — at once, before the keyboard animates in — by a
+    // touch putting focus in a text field (noteFocus).
+    var tallest = 0, wasLand = null;
+    function updatePosture() {
+        var phone = isPhone();
+        var vv = window.visualViewport;
+        var h = vv ? vv.height : window.innerHeight;
+        // Width floor: portrait with a layout-resizing keyboard is also
+        // "wider than tall", but never this wide.
+        var land = phone && window.innerWidth >= 540 && window.innerWidth > window.innerHeight;
+        if (land !== wasLand) tallest = 0;
+        tallest = Math.max(tallest, h);
+        var kb = phone && (tallest - h > 140 || kbHint);
+        var changed = land !== wasLand || kb !== app.classList.contains("kb");
+        app.classList.toggle("land", land);
+        app.classList.toggle("kb", kb);
+        if (land !== wasLand) {
+            wasLand = land;
+            if (land && !landFontChosen) landFont = LAND_FONT_START;
+            applyFont();
+        }
+        if (changed) { renderSug(); fitAppHeight(); scheduleFit(); }
+    }
+    // Landscape's point is the 80-column terminal the game was written for:
+    // step the font down until it fits (unless the player picked a size).
+    function fitLandFont() {
+        if (!isLand() || landFontChosen || !focusedSession) return;
+        if (focusedSession.term.cols < 80 && landFont > LAND_FONT_MIN) {
+            landFont--;
+            applyFont();
+        }
     }
 
     var nawsTimer = null;
@@ -1615,6 +1676,7 @@
             sessions.forEach(function(s) {
                 try { s.fit.fit(); } catch (e) {}
             });
+            fitLandFont();
             scheduleNaws();
         });
     }
@@ -1748,6 +1810,17 @@
                 { keys: ["Ctrl+L"], desc: "Clear the terminal" },
                 { keys: ["F1"], desc: "Open this reference (it lives in Settings ▸ Keys & commands)" },
                 { keys: ["Esc"], desc: "Close the open window, popover, or search bar" }
+            ]
+        },
+        {
+            title: "Touch",
+            rows: [
+                { keys: ["Tap the input"], desc: "Raise the keyboard: the deck steps aside and completions line up above the keys — tap one to finish the word" },
+                { keys: ["Keyboard ⌄"], desc: "Hide the keyboard and bring the deck back (tapping the terminal does the same)" },
+                { keys: ["Hold a slot"], desc: "Open its menu with other targets — slide onto one and release, or lift and tap" },
+                { keys: ["Pinch"], desc: "Resize the terminal text" },
+                { keys: ["Rotate"], desc: "Sideways, the terminal fits 80 columns and the deck moves to two rails" },
+                { keys: ["⋯"], desc: "Sessions, date, search, text size, settings and the site link" }
             ]
         },
         {
@@ -1972,6 +2045,7 @@
         } else {
             commandInput.value = "";
         }
+        renderSug();
     }
 
     scrollBtn.addEventListener("click", function() {
@@ -1980,7 +2054,7 @@
             focusedSession.userScrolledUp = false;
         }
         updateScrollBtn();
-        commandInput.focus();
+        if (!isPhone()) commandInput.focus();
     });
 
     // --- Settings ---
@@ -2037,11 +2111,11 @@
                 sess.term.scrollToBottom();
                 sess.userScrolledUp = false;
                 updateScrollBtn();
-                // On phones a fire-and-forget HUD tap (tap-to-move rose, hotbar
-                // cast, context-menu action) must NOT re-raise the virtual
-                // keyboard — that would cover the terminal the overlay exists to
-                // keep visible. Prefill still focuses: there the player types.
-                if (!isMobile) commandInput.focus();
+                // On phones a fire-and-forget HUD tap (d-pad, bar slot, menu
+                // action) must NOT raise the keyboard — that would swap the
+                // deck out from under the thumb. Prefill still focuses: there
+                // the player types.
+                if (!isPhone()) commandInput.focus();
             },
             prefill: function(text) {
                 commandInput.value = text;
@@ -2261,6 +2335,117 @@
         if (historyPop.contains(e.target) || historyBtn.contains(e.target)) return;
         closeHistoryPop();
     });
+
+    // --- Phone: completion strip (Type posture) ---
+    // Tab has no thumb equivalent, so the same candidates ride above the
+    // keyboard as chips: a tap finishes the word under the caret. On an empty
+    // line the chips are the most recent commands instead. Never during a
+    // password prompt. Chips are built with textContent — candidates are
+    // game and user data.
+    var sugStrip = document.getElementById("sug-strip");
+    var sugChips = document.getElementById("sug-chips");
+    function sugWord() {
+        var m = commandInput.value.slice(0, commandInput.selectionStart).match(/(\S+)$/);
+        return m ? m[1] : "";
+    }
+    function renderSug() {
+        var show = app.classList.contains("kb") && isPhone() && document.activeElement === commandInput &&
+            !(focusedSession && focusedSession.echo);
+        sugStrip.hidden = !show;
+        if (!show) return;
+        while (sugChips.firstChild) sugChips.removeChild(sugChips.firstChild);
+        function chip(text, cls) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "sug-chip" + (cls ? " " + cls : "");
+            b.textContent = text;
+            sugChips.appendChild(b);
+        }
+        // A kept line (Settings ▸ keep input) sits fully selected: the next
+        // keystroke replaces it, so it counts as an empty line.
+        var val = commandInput.value;
+        var fresh = !val || (commandInput.selectionStart === 0 && commandInput.selectionEnd === val.length);
+        var word = fresh ? "" : sugWord();
+        if (word) {
+            collectCandidates(word.toLowerCase()).slice(0, 8).forEach(function(w) { chip(w); });
+        } else if (fresh) {
+            var seen = {}, n = 0;
+            for (var i = history.length - 1; i >= 0 && n < 4; i--) {
+                // Bare movement is the d-pad's job, not worth a chip.
+                if (seen[history[i]] || history[i].length < 3) continue;
+                seen[history[i]] = true;
+                n++;
+                chip(history[i], "hist");
+            }
+        }
+        sugChips.scrollLeft = 0;
+    }
+    sugChips.addEventListener("click", function(e) {
+        var b = e.target.closest("button.sug-chip");
+        if (!b) return;
+        if (b.classList.contains("hist")) {
+            commandInput.value = b.textContent;
+        } else {
+            var caret = commandInput.selectionStart;
+            var start = caret - sugWord().length;
+            var head = commandInput.value.slice(0, start) + b.textContent + " ";
+            commandInput.value = head + commandInput.value.slice(caret).replace(/^\s+/, "");
+            commandInput.setSelectionRange(head.length, head.length);
+        }
+        commandInput.focus();
+        renderSug();
+    });
+    ["input", "keyup", "click"].forEach(function(type) {
+        commandInput.addEventListener(type, renderSug);
+    });
+    document.getElementById("sug-done").addEventListener("click", function() { commandInput.blur(); });
+    // Controls beside the input must not take focus from it — that would drop
+    // the keyboard mid-line.
+    [sugStrip, document.getElementById("send-btn"), historyBtn].forEach(function(node) {
+        node.addEventListener("mousedown", function(e) { e.preventDefault(); });
+    });
+    // Tapping the terminal is the other way back to the deck.
+    terminalContainer.addEventListener("click", function() {
+        if (isPhone() && document.activeElement === commandInput) commandInput.blur();
+    });
+    document.addEventListener("focusin", function(e) { noteFocus(e.target); updatePosture(); });
+    document.addEventListener("focusout", function() {
+        setTimeout(function() { noteFocus(document.activeElement); updatePosture(); }, 0);
+    });
+
+    // --- Phone: the topbar menu ---
+    // The strip shows vitals only; the ⋯ unfolds the rest of the topbar in
+    // place (sessions, date, tools, the site link — hud.css .menu-open).
+    var topbarMore = document.getElementById("topbar-more");
+    function setTopbarMenu(open) {
+        topbarEl.classList.toggle("menu-open", open);
+        topbarMore.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    topbarMore.addEventListener("click", function() {
+        setTopbarMenu(!topbarEl.classList.contains("menu-open"));
+    });
+    document.addEventListener("click", function(e) {
+        if (!topbarEl.classList.contains("menu-open") || e.target === topbarMore || topbarMore.contains(e.target)) return;
+        // Text-size steps repeat, and the session controls open their own popovers.
+        if (e.target.closest && e.target.closest("#font-dec, #font-inc, #session-add, #session-pop, #session-tabs")) return;
+        setTopbarMenu(false);
+    });
+
+    // --- Phone: pinch the terminal to resize its text ---
+    var pinch = null;
+    function touchSpan(e) {
+        return Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    }
+    terminalContainer.addEventListener("touchstart", function(e) {
+        pinch = e.touches.length === 2 ? { span: touchSpan(e), font: curFont() } : null;
+    }, { passive: true });
+    terminalContainer.addEventListener("touchmove", function(e) {
+        if (!pinch || e.touches.length !== 2 || !pinch.span) return;
+        e.preventDefault();
+        var px = Math.round(pinch.font * touchSpan(e) / pinch.span);
+        if (px !== curFont()) setFont(px);
+    }, { passive: false });
+    terminalContainer.addEventListener("touchend", function() { pinch = null; }, { passive: true });
 
     // --- Scrollback search (focused session) ---
     var searchBar = document.getElementById("term-search");
@@ -2577,12 +2762,15 @@
     // --- Resize wiring ---
     var resizeTimer = null;
     function onResize() {
+        // Posture and height follow the keyboard at once (cheap, and a lagging
+        // deck under a rising keyboard reads as broken); the terminal refit
+        // stays debounced.
+        updatePosture();
+        fitAppHeight();
         if (resizeTimer) clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(function() {
-            fitAppHeight();
-            scheduleFit();
-        }, 150);
+        resizeTimer = setTimeout(scheduleFit, 150);
     }
+    if (mqPhone.addEventListener) mqPhone.addEventListener("change", onResize);
     window.addEventListener("resize", onResize);
     if (window.visualViewport) {
         window.visualViewport.addEventListener("resize", onResize);

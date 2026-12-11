@@ -492,9 +492,23 @@ same conventions (radii, focus, coarse-pointer, reduced-motion). Highlights:
 
 - **Layout modes** — desktop: collapsible `#hud-left` / `#hud-right` columns
   (`.l-closed` / `.r-closed` on `#connect-app`, persisted) around a
-  priority-width terminal; phone: terminal-first with `#hud-dock` (bottom tab
-  bar) + `#hud-sheet` (one-panel bottom sheet). `hud.js` re-parents the panel
-  sections between the columns and the sheet on the 768px media-query flip.
+  priority-width terminal; phone: the **phone shell** below. `hud.js`
+  re-parents the panel sections between the columns and the sheet when the
+  phone media query flips.
+- **Phone shell** — the session is the whole screen (`position: fixed`,
+  sized to the visual viewport; the site navbar folds into the topbar's `⋯`
+  menu). Two postures: **Play** — one-line vitals strip, terminal, input,
+  the thumb deck (`#hud-pad` d-pad + `#hud-act` attack row and ten bar
+  slots) and `#hud-dock`'s five fixed tabs (Here · Group · Chat · Bag ·
+  More); a tab's panel opens in `#hud-sheet`, in flow, in place of the deck.
+  **Type** (`.kb`, set while an on-screen keyboard is up) — deck and dock
+  step aside for `#sug-strip`, completion chips above the keys. Sideways
+  (`.land`) the deck splits onto two rails beside an 80-column terminal and
+  the dock rides the topbar as icons. Holding a bar slot opens its menu with
+  live targets (slide and release). "Phone" is
+  `(max-width: 767.98px), (pointer: coarse) and (max-height: 540px)` — the
+  same string in `hud.css`, `hud.js` and `connect.html`. Reference shots and
+  the harness note: `docs/design/phone-shell/`. See decisions.md 2026-12-11.
   The left column stacks **Group · Here** above the pinned Room/rose; the
   right column is **Tracked Spells over Chat** — no tab bar. Reference surfaces
   (Gear, **Bags**, Character, Abilities, Who) are overlay apps, not columns/tabs
@@ -547,8 +561,11 @@ same conventions (radii, focus, coarse-pointer, reduced-motion). Highlights:
   "HUD XP strip" and its refinement note.
 - **`.hud-btn`(`--icon`)** — the topbar button, aligned with `.ac-btn`.
 - **`#hud-dock button`** — icon-over-label phone tabs; `.unread` renders an
-  amber dot (used by Chat), `.alarm` a pulsing caution dot (used by Tracked
-  Spells when a maintained spell nears expiry).
+  amber dot, `.alarm` a pulsing caution dot. **More** carries both for the
+  apps behind it (`.more-tile` grid: Tracked Spells and every overlay app),
+  so nothing off the dock can go unnoticed.
+- **`.sug-chip`** — a completion (or, `.hist`, a recent command) above the
+  phone keyboard; the first is the accent-washed best guess.
 - **`.exit` compass, `.item-row` lists, `.kv`** — the in-panel widgets;
   all have coarse-pointer bumps and `:focus-visible` rings.
 - **`.grp` (Group)** — the party pane in the left column (`#panel-group`,

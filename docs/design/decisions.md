@@ -2811,3 +2811,63 @@ a second settings surface is a bug.
 
 Supersedes the surfaces in "Keys & commands: one registry, two surfaces"
 (2026-07-28): the registry and `/help` stand; the panel now lives in Settings.
+
+## 2026-12-11 — The phone client has two postures
+
+**Context.** Desktop `/connect` landed; the phone version did not. Players'
+words: hard to read, hard to type, clunky controls, doesn't flip sideways.
+Measured, the causes were structural rather than cosmetic. With the keyboard
+down the terminal got about a third of the page (~12 lines) under a site
+navbar, a wrapping topbar, a scrolling nine-tab dock and a micro-menu; with
+it up, almost nothing. A phone on its side is wider than 768px, so it fell
+into the *desktop* layout. And the only one-thumb movement was a rose
+overlaid on the text it was meant to keep readable.
+
+**Decision.**
+
+1. **The session is the whole screen.** On a phone `#connect-app` is fixed
+   and tracks the visual viewport; the site navbar is gone, its one useful
+   link folded into the topbar's `⋯` menu with sessions, date, search, text
+   size and settings. The strip itself is vitals only.
+2. **Two postures, switched by the keyboard — never both at once.** A phone
+   player is either reading and acting, or typing. **Play**: terminal, input,
+   a thumb deck (d-pad left, attack row and all ten bar slots right) and five
+   dock tabs. **Type** (`.kb`): the deck and dock leave, the terminal takes
+   everything above the keyboard, and Tab-completion becomes a row of chips
+   over the keys (recent commands when the line is empty). `.kb` is set by
+   the visual viewport shrinking or, sooner, by a touch focusing a text
+   field; script-only focus doesn't count, and HUD taps never focus the input.
+3. **The dock is five fixed tabs** — Here, Group, Chat, Bag, More. Fixed
+   positions build thumb memory; a scrolling tab bar can't. More is a tile
+   grid of everything else (Tracked Spells and the overlay apps) and carries
+   their unread/alarm dots. A panel opens in flow in the deck's place, so it
+   never covers the terminal or the input.
+4. **Hold a slot for its targets.** A tap fires at the current target; a
+   hold opens the slot's ordinary menu with the room's attackables (or, for
+   a defensive ability, the group by lowest health) — slide and release, or
+   lift and tap. One component (`openMenu`), not a new radial.
+5. **Sideways is a layout, not an accident.** "Phone" is now
+   `(max-width: 767.98px), (pointer: coarse) and (max-height: 540px)`.
+   `.land` puts the deck on two rails, fits the font to 80 columns (until
+   the player sizes it there; landscape keeps its own size), turns the dock
+   into topbar icons and opens panels as a side sheet.
+6. **Legibility.** Phones use the platform monospace instead of Courier New,
+   whose hairlines wash out at 13px; pinch resizes the terminal text.
+
+**Rejected.** A free-form button editor in the Blowtorch manner — the bar's
+existing assign/lock model already covers it, and a second layout system is
+entropy. A d-pad "hold for doors" menu — the room feed carries no door state.
+An installable-app shell (manifest, wake lock) — worth doing, separately.
+
+**Convention.** Anything new on the phone goes in one of four places: the
+vitals strip (ambient, earns its pixels), the deck (acts with one tap), a
+dock tab (read every few seconds), or More. A fifth surface is a bug.
+
+Supersedes, on phones only: the scrolling dock and the tap-to-move rose
+overlay of "The connect session is a first-class surface" (2026-07-12), and
+"the dock is the phone's micro-menu" in the HUD extension model (2026-07-17)
+— More is. Desktop is unchanged.
+
+**Verified** in headless Chromium with touch emulation against the real
+client in demo mode (`docs/design/phone-shell/`). Not verified: a real
+device, iOS Safari's keyboard and viewport behaviour, the live game.

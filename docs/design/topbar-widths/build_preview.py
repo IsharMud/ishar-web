@@ -52,7 +52,7 @@ content = content.replace(
 )
 # Authenticated: the roster is account-gated and the multiplay "+" only
 # renders for a logged-in account.
-content = re.sub(r'\{\{ user\.is_authenticated\|yesno:"true,false" \}\}', "true", content)
+content = re.sub(r'\{\{ [\w.]+\|yesno:"true,false" \}\}', "true", content)
 content = re.sub(r"\{\{ WEBSITE_TITLE \}\}", "Ishar MUD", content)
 content = re.sub(r"\{%\s*url\s+[^%]+%\}", "#", content)
 content = re.sub(r"\{\{[^}]*\}\}", "", content)
