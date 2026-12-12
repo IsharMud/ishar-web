@@ -10,7 +10,7 @@ from apps.players.models import Player
 from .context import fated_season_active
 from .tension import (
     FATED_CLASS_ID, HELP_TOPICS, KNOTS_UNTIED, SUMMIT_REMORTS, Knot, bank,
-    burden_table, knot_menu, tenths,
+    burden_table, knot_menu, tenths, tied_knots,
 )
 
 
@@ -18,7 +18,8 @@ class TensionLeadersView(LoginRequiredMixin, NeverCacheMixin, ListView):
     """Accounts ranked by the best net Tension at which they completed a
     climb — this season (``season_max_tension``) or lifetime (``max_tension``).
     Ties break on woven essence, then account name. Only a completed climb
-    counts: parking at the summit mints nothing."""
+    ranks: parking at the summit mints nothing. The season board also lists
+    the climbs still in progress, unranked by that rule."""
 
     context_object_name = "leaders"
     lifetime = False
@@ -48,7 +49,28 @@ class TensionLeadersView(LoginRequiredMixin, NeverCacheMixin, ListView):
         context = super().get_context_data(object_list=None, **kwargs)
         context["lifetime"] = self.lifetime
         context["fated_season"] = fated_season_active()
+        if context["fated_season"] and not self.lifetime:
+            context["climbs"] = climbs_in_progress()
+        context["summit"] = SUMMIT_REMORTS
         return context
+
+
+def climbs_in_progress() -> list:
+    """Living Fated characters whose knots are tied, hardest climb first:
+    the Tension each is staking, before the summit banks it."""
+    menu = knot_menu()
+    climbers = (
+        Player.objects.filter(
+            common__player_class_id=FATED_CLASS_ID, is_deleted=0,
+            tension_locked__gte=0,
+        )
+        .select_related("account", "common")
+        .order_by("-tension_locked", "-remorts", "name")
+    )
+    return [
+        {"player": p, "knots": len(tied_knots(p.knots_mask, menu))}
+        for p in climbers
+    ]
 
 
 class FatedView(TemplateView):
