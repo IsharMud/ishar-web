@@ -51,8 +51,8 @@ def check(account) -> Eligibility:
     from apps.seasons.models.historic import HistoricSeasonStat
 
     try:
-        # Rank hardcore characters by their permadeath-proof record — the
-        # same Coalesce the leaderboard uses (apps/leaders/views.py).
+        # Eligibility counts a hardcore character's permadeath-proof record
+        # ("player_stats.hardcore_remorts"), not its live remorts.
         current = Player.objects.filter(account=account).aggregate(
             best=Max(Case(
                 When(

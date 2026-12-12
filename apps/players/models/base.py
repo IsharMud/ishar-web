@@ -461,26 +461,27 @@ class PlayerBase(models.Model):
 
     @property
     @display(description="Level", ordering="common__level")
-    def display_level(self) -> int:
-        # Level to display. Hardcore characters keep their record level in
-        #   "player_stats" (their live/"common" level resets on permadeath),
-        #   so read "hardcore_level" for them instead.
-        if self.is_hardcore():
-            stats = getattr(self, "statistics", None)
-            if stats is not None and stats.hardcore_level:
-                return stats.hardcore_level
+    def level(self) -> int:
+        # `true_level` is a high-water mark the game never lowers on remort
+        #   (it reads 20 for the rest of a remorted life); this is the live one.
         return self.common.level
 
+    def _hardcore_record(self, stat: str, live: int):
+        # A hardcore character's all-time high, from "player_stats", when it
+        #   beats the live value — the game only ever raises these columns.
+        if not self.is_hardcore():
+            return None
+        stats = getattr(self, "statistics", None)
+        record = getattr(stats, stat, None) or 0
+        return record if record > live else None
+
     @property
-    @display(description="Remorts", ordering="remorts")
-    def display_remorts(self) -> int:
-        # Remorts to display. Hardcore characters' live "remorts" resets on
-        #   permadeath, so read their "player_stats" record, "hardcore_remorts".
-        if self.is_hardcore():
-            stats = getattr(self, "statistics", None)
-            if stats is not None and stats.hardcore_remorts:
-                return stats.hardcore_remorts
-        return self.remorts
+    def best_level(self):
+        return self._hardcore_record("hardcore_level", self.level)
+
+    @property
+    def best_remorts(self):
+        return self._hardcore_record("hardcore_remorts", self.remorts)
 
     @property
     @display(description="Deaths")

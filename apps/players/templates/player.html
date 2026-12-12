@@ -75,11 +75,17 @@
                 {{ player.common.player_class.class_display }} of
                 {{ player.common.race.folk_name|lower }} origin.
             </li>
-            <li class="mb-1" title="Level: {{ player.display_level }}{% if player.display_remorts > 0 %} / Remorts: {{ player.display_remorts }}{% endif %}">
+            <li class="mb-1" title="Level: {{ player.level }}{% if player.remorts > 0 %} / Remorts: {{ player.remorts }}{% endif %}">
                 {% bi "dot" css="text-ishar" %}
                 {{ player.get_player_gender|title }} {{ player.get_player_phrase }}
-                level {{ player.display_level }}{% if player.display_remorts > 0 %} and {{ player.get_player_phrase_owns }} remorted {{ player.display_remorts }} time{{ player.display_remorts|pluralize }}{% endif %}.
+                level {{ player.level }}{% if player.remorts > 0 %} and {{ player.get_player_phrase_owns }} remorted {{ player.remorts }} time{{ player.remorts|pluralize }}{% endif %}.
             </li>
+{% if player.best_level or player.best_remorts %}
+            <li class="mb-1" title="Hardcore record{% if player.best_level %} / Level: {{ player.best_level }}{% endif %}{% if player.best_remorts %} / Remorts: {{ player.best_remorts }}{% endif %}">
+                {% bi "dot" css="text-ishar" %}
+                {{ player.get_player_gender_own|title }} best run reached{% if player.best_level %} level {{ player.best_level }}{% endif %}{% if player.best_level and player.best_remorts %} and{% endif %}{% if player.best_remorts %} {{ player.best_remorts }} remort{{ player.best_remorts|pluralize }}{% endif %}.
+            </li>
+{% endif %}
 {% if player.total_renown > 0 %}
             <li class="mb-1" title="Total Renown: {{ player.total_renown }}">
                 {% bi "dot" css="text-ishar" %}
