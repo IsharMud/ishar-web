@@ -2871,3 +2871,37 @@ overlay of "The connect session is a first-class surface" (2026-07-12), and
 **Verified** in headless Chromium with touch emulation against the real
 client in demo mode (`docs/design/phone-shell/`). Not verified: a real
 device, iOS Safari's keyboard and viewport behaviour, the live game.
+
+## 2026-12-12 — First phone feedback: a bar that holds still, a view that follows
+
+**Context.** First real-device report on the phone shell (Android Chrome, a
+Fated): the bar "loses its icons randomly", no visible way to choose what
+goes on it, the target chip skips mobs, and the terminal won't stay on the
+newest line — worst at login and rent, where the y/n prompt sits off screen.
+
+**Decision.**
+
+1. **The auto bar's membership is fixed.** It was "usable damage/heal, then
+   anything cooling", so a slot left the bar whenever its ability was
+   blocked — resting, out of mana, on cooldown. It is now damage and heal
+   first in feed order; blocked slots dim in place like pinned ones.
+   Amends the auto-mode rule in the action-bar entry.
+2. **Auto mode carries one tool: `+`,** which opens Abilities (star to pin).
+   The lock replaces it once anything is pinned.
+3. **A pinned ability the feed no longer lists keeps its name,** struck
+   through, instead of rendering as a blank cell. A Fated's set changes with
+   each life; a blank read as a lost icon.
+4. **Target cycling walks feed order.** Only the first pick prefers a
+   hostile. Re-ranking hostiles to the front on every press skipped mobs
+   whenever a fight changed the ranking, and a shared handle could trap the
+   walk between two candidates.
+5. **Only the player's scroll unpins the terminal.** A refit or a burst of
+   output that leaves the viewport short of the bottom snaps back down;
+   scrollback still holds once the player has scrolled by touch, wheel or key.
+6. **No deck before a character is in play** (`.pregame`, phones): the login
+   menus get the whole screen.
+
+**Verified** in headless Chromium only. Item 1 is the likeliest cause of the
+reported loss, not a confirmed one: an empty bar on a rested, full-mana
+character would also follow from an empty or all-unusable `Char.Skills`,
+which needs a look at what the game sends a Fated.

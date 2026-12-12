@@ -751,6 +751,7 @@
             pongTimer: null,
             quitClean: false,
             userScrolledUp: false,
+            lastScrollGesture: 0,
             lastBeepAt: 0,
             lastHp: null
         };
@@ -801,9 +802,25 @@
             });
         }
 
+        // Only the player's own scroll unpins the view from the newest line.
+        // A refit (keyboard, rotation, a panel opening) or a long burst of
+        // output can also leave the viewport short of the bottom; that is
+        // not a choice to read back, so the view snaps down again.
+        ["touchstart", "touchmove", "wheel", "mousedown", "keydown"].forEach(function(type) {
+            sess.container.addEventListener(type, function() { sess.lastScrollGesture = Date.now(); },
+                { capture: true, passive: true });
+        });
+        sess.follow = function() {
+            if (!sess.userScrolledUp) sess.term.scrollToBottom();
+        };
         sess.term.onScroll(function() {
             var buf = sess.term.buffer.active;
-            sess.userScrolledUp = buf.viewportY < buf.baseY;
+            var up = buf.viewportY < buf.baseY;
+            if (up && !sess.userScrolledUp && Date.now() - sess.lastScrollGesture > 2000) {
+                sess.term.scrollToBottom();
+                return;
+            }
+            sess.userScrolledUp = up;
             if (isFocused(sess)) updateScrollBtn();
         });
 
@@ -965,7 +982,7 @@
                     }
                     return;
                 }
-                sess.term.write(d);
+                sess.term.write(d, sess.follow);
                 // A peeked terminal is on screen — its output isn't unread.
                 if (!isFocused(sess) && !isPeeked(sess)) {
                     sess.unread++;
@@ -1675,6 +1692,7 @@
             fitScheduled = false;
             sessions.forEach(function(s) {
                 try { s.fit.fit(); } catch (e) {}
+                s.follow();
             });
             fitLandFont();
             scheduleNaws();
