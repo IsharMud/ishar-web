@@ -1554,47 +1554,69 @@
         updateAttack();
     }
 
-    // What Alt+T / Tab may aim the ⚔ target at: live NPCs that aren't vendors,
-    // followers, or friendly-hinted — those stay context-menu-only (the
-    // misclick-safety rule), as do players (PK is never one accidental
-    // keystroke). Feed order (= parser order).
-    function cyclable() {
+    // What Alt+T / Tab may aim the ⚔ target at: live NPCs, in feed (= parser)
+    // order. Never players (PK is not one accidental keystroke) nor your own
+    // followers. Vendors and friendly-hinted NPCs are reachable but walked
+    // last: skipping them outright read as a broken button, while putting
+    // them behind every ordinary candidate keeps a hasty cycle off them.
+    function isGuarded(o) { return !!o.is_shopkeeper || o.hostile_hint === "friendly"; }
+    function ordinaryTargets() {
         return (S.occupants || []).filter(function (o) {
-            return !(o.is_dead || o.is_player || o.is_shopkeeper ||
-                     o.is_loyal_follower || o.is_my_follower || o.hostile_hint === "friendly");
+            return !(o.is_dead || o.is_player || o.is_loyal_follower || o.is_my_follower || isGuarded(o));
+        });
+    }
+    function guardedTargets() {
+        return (S.occupants || []).filter(function (o) {
+            return isGuarded(o) && !(o.is_dead || o.is_player || o.is_loyal_follower || o.is_my_follower);
         });
     }
     function isHot(o) { return o.hostile_hint === "hostile" || !!o.fighting_you; }
-    // The same set, hostiles and anyone beating on you first — for menus.
+    // What a menu offers as targets: the ordinary ones only, hostiles and
+    // anyone beating on you first.
     function attackables() {
-        var list = cyclable();
+        var list = ordinaryTargets();
         return list.filter(isHot).concat(list.filter(function (o) { return !isHot(o); }));
     }
     // Only the first pick prefers a hostile. From there the walk is plain
     // feed order with the position remembered: re-ranking mid-fight (a mob
     // turning on you) or two mobs sharing a handle used to skip candidates.
+    // `seen` counts the ordinary candidates visited this lap; the guarded
+    // ones open up only once it has covered them all.
     function cycleTarget(dir) {
-        var list = cyclable();
-        if (!list.length) return false;
+        var ord = ordinaryTargets(), grd = guardedTargets();
+        if (!ord.length && !grd.length) return false;
         dir = dir < 0 ? -1 : 1;
-        var cur = S.tgtHostile, i = -1;
-        if (cur) {
-            if (list[cur.at] && list[cur.at].handle === cur.handle) i = cur.at;
-            else for (var j = 0; j < list.length; j++) {
-                if (list[j].handle === cur.handle) { i = j; break; }
-            }
+        var cur = S.tgtHostile;
+        function at(list) {
+            if (!cur) return -1;
+            if (cur.list === list && list[cur.at] && list[cur.at].handle === cur.handle) return cur.at;
+            for (var j = 0; j < list.length; j++) if (list[j].handle === cur.handle) return j;
+            return -1;
         }
-        var n;
-        if (i >= 0) n = (i + dir + list.length) % list.length;
-        else {
-            n = dir > 0 ? 0 : list.length - 1;
-            for (var k = 0; k < list.length; k++) {
-                var at = dir > 0 ? k : list.length - 1 - k;
-                if (isHot(list[at])) { n = at; break; }
+        function edge(list) { return dir > 0 ? 0 : list.length - 1; }
+        function firstPick() {
+            if (!ord.length) return { list: grd, i: edge(grd), seen: 0 };
+            for (var k = 0; k < ord.length; k++) {
+                var x = dir > 0 ? k : ord.length - 1 - k;
+                if (isHot(ord[x])) return { list: ord, i: x, seen: 1 };
             }
+            return { list: ord, i: edge(ord), seen: 1 };
         }
-        var o = list[n];
-        S.tgtHostile = { handle: o.handle, desc: stripColor(o.short_desc || o.keyword), at: n };
+        var i = at(ord), g = i < 0 ? at(grd) : -1, next;
+        if (i >= 0) {
+            var seen = cur.seen || 1;
+            next = (seen >= ord.length && grd.length)
+                ? { list: grd, i: edge(grd), seen: 0 }
+                : { list: ord, i: (i + dir + ord.length) % ord.length, seen: seen + 1 };
+        } else if (g >= 0) {
+            var h = g + dir;
+            next = (h >= 0 && h < grd.length) ? { list: grd, i: h, seen: 0 } : firstPick();
+        } else {
+            next = firstPick();
+        }
+        var o = next.list[next.i];
+        S.tgtHostile = { handle: o.handle, desc: stripColor(o.short_desc || o.keyword),
+                         at: next.i, list: next.list, seen: next.seen };
         renderOccupants();
         renderVitals();
         tickHotbar();
@@ -3587,7 +3609,7 @@
                      : { name: "Assist", key: "Alt+A", sub: "join your group's fight — no ⚔ target" };
         }
         if (act === "cycle-target") {
-            var n = attackables().length;
+            var n = ordinaryTargets().length + guardedTargets().length;
             return { name: t ? t.desc : "No ⚔ target", key: "Alt+T",
                      sub: n ? "cycle " + n + " target" + (n === 1 ? "" : "s") + " · Tab on empty input"
                             : "nothing attackable here" };

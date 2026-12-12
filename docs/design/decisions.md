@@ -2905,3 +2905,19 @@ newest line — worst at login and rent, where the y/n prompt sits off screen.
 reported loss, not a confirmed one: an empty bar on a rested, full-mana
 character would also follow from an empty or all-unusable `Char.Skills`,
 which needs a look at what the game sends a Fated.
+
+## 2026-12-12 — Target cycling reaches vendors and friendly NPCs, last
+
+**Context.** The cycle never landed on shopkeepers or friendly-hinted NPCs
+(the misclick-safety rule). A player read that twice as a broken button —
+"unable to target the merchant" — and the only route, the occupant row's
+menu, is not where anyone looks.
+
+**Decision.** They join the walk, after every ordinary candidate, in feed
+order. Selecting a target attacks nothing and the chip names it, so the
+hazard left is a cast at a vendor the player had to cycle past everything
+else to reach. Players and the player's own followers stay excluded. Bar
+slot menus still offer ordinary targets only. In a room holding nothing
+else, the first press does land on the vendor.
+
+Amends the cycle rule in the attack/assist entry and item 4 above.
