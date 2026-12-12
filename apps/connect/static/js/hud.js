@@ -871,6 +871,7 @@
                 if (body === lastVitalsBody) break;
                 lastVitalsBody = body;
                 S.vitals = data;
+                markPregame();
                 updateVitals();
                 // Let the page decide on HP-based notifications (damage taken /
                 // low-health) — it owns the tab-visibility + settings state.
@@ -886,6 +887,7 @@
                 break;
             case "Char.Status":
                 S.status = data;
+                markPregame();
                 if (data && data.name) onCharacter(String(data.name));
                 renderVitals(); renderTrain(); renderXp();
                 // Self-name may have just landed; re-run the group leak guard if
@@ -1555,31 +1557,44 @@
     // What Alt+T / Tab may aim the ⚔ target at: live NPCs that aren't vendors,
     // followers, or friendly-hinted — those stay context-menu-only (the
     // misclick-safety rule), as do players (PK is never one accidental
-    // keystroke). Hostiles and anyone beating on you outrank neutrals; within
-    // a tier, feed order (= parser order).
-    function attackables() {
-        var hot = [], cold = [];
-        (S.occupants || []).forEach(function (o) {
-            if (o.is_dead || o.is_player || o.is_shopkeeper) return;
-            if (o.is_loyal_follower || o.is_my_follower) return;
-            if (o.hostile_hint === "friendly") return;
-            (o.hostile_hint === "hostile" || o.fighting_you ? hot : cold).push(o);
+    // keystroke). Feed order (= parser order).
+    function cyclable() {
+        return (S.occupants || []).filter(function (o) {
+            return !(o.is_dead || o.is_player || o.is_shopkeeper ||
+                     o.is_loyal_follower || o.is_my_follower || o.hostile_hint === "friendly");
         });
-        return hot.concat(cold);
     }
+    function isHot(o) { return o.hostile_hint === "hostile" || !!o.fighting_you; }
+    // The same set, hostiles and anyone beating on you first — for menus.
+    function attackables() {
+        var list = cyclable();
+        return list.filter(isHot).concat(list.filter(function (o) { return !isHot(o); }));
+    }
+    // Only the first pick prefers a hostile. From there the walk is plain
+    // feed order with the position remembered: re-ranking mid-fight (a mob
+    // turning on you) or two mobs sharing a handle used to skip candidates.
     function cycleTarget(dir) {
-        var list = attackables();
+        var list = cyclable();
         if (!list.length) return false;
         dir = dir < 0 ? -1 : 1;
-        var i = -1;
-        if (S.tgtHostile) {
-            for (var j = 0; j < list.length; j++) {
-                if (list[j].handle === S.tgtHostile.handle) { i = j; break; }
+        var cur = S.tgtHostile, i = -1;
+        if (cur) {
+            if (list[cur.at] && list[cur.at].handle === cur.handle) i = cur.at;
+            else for (var j = 0; j < list.length; j++) {
+                if (list[j].handle === cur.handle) { i = j; break; }
             }
         }
-        var o = i < 0 ? list[dir > 0 ? 0 : list.length - 1]
-                      : list[(i + dir + list.length) % list.length];
-        S.tgtHostile = { handle: o.handle, desc: stripColor(o.short_desc || o.keyword) };
+        var n;
+        if (i >= 0) n = (i + dir + list.length) % list.length;
+        else {
+            n = dir > 0 ? 0 : list.length - 1;
+            for (var k = 0; k < list.length; k++) {
+                var at = dir > 0 ? k : list.length - 1 - k;
+                if (isHot(list[at])) { n = at; break; }
+            }
+        }
+        var o = list[n];
+        S.tgtHostile = { handle: o.handle, desc: stripColor(o.short_desc || o.keyword), at: n };
         renderOccupants();
         renderVitals();
         tickHotbar();
@@ -3230,17 +3245,19 @@
         for (var i = 0; i < list.length; i++) if (slotKeyOf(list[i]) === key) return list[i];
         return null;
     }
-    // Auto mode: usable damage/heal first, then anything cooling, capped to a page.
+    // Auto mode: damage and heal first, in feed order, capped to a page.
+    // Membership never depends on what is castable this second — a slot that
+    // vanished while resting, drained or cooling down read as the bar losing
+    // its icons. Blocked slots dim in place (tickHotbar), like pinned ones.
     function autoSuggestions() {
-        var skills = (S.skills || []).filter(function (s) { return s.type === "spell" || s.type === "skill"; });
         var rank = { damage: 0, heal: 1, misc: 2 };
-        var out = [], seen = {};
-        function push(s) { if (s && !seen[s.id] && out.length < SLOTS_PER_PAGE) { seen[s.id] = true; out.push(s); } }
-        skills.filter(function (s) { return !abilityBlock(s); })
-              .sort(function (a, b) { return (rank[a.category] == null ? 3 : rank[a.category]) - (rank[b.category] == null ? 3 : rank[b.category]); })
-              .forEach(push);
-        skills.forEach(function (s) { if (S.cooldownExpiry[s.id] > now()) push(s); });
-        return out;
+        function r(x) { return rank[x.category] == null ? 3 : rank[x.category]; }
+        return (S.skills || [])
+            .filter(function (x) { return x.type === "spell" || x.type === "skill"; })
+            .map(function (x, i) { return { x: x, i: i }; })
+            .sort(function (p, q) { return r(p.x) - r(q.x) || p.i - q.i; })
+            .slice(0, SLOTS_PER_PAGE)
+            .map(function (p) { return p.x; });
     }
     // How many pages hold at least one assigned slot (custom mode).
     function usedPages() {
@@ -3273,6 +3290,7 @@
             }
         } else {
             hotbarPage = 0;
+            tools.push(buildBarSetup());
             autoSuggestions().forEach(function (s, i) {
                 entries.push({ v: slotKeyOf(s), s: s, idx: i, label: slotLabel(i), empty: false });
             });
@@ -3296,6 +3314,14 @@
             el("span", { class: "skill-key", text: (hotbarPage + 1) + "/" + pages })
         ]);
     }
+    // Auto mode's one tool: the way from a suggested bar to your own.
+    function buildBarSetup() {
+        return el("button", {
+            type: "button", class: "skill skill--setup overlay-opener", "data-act": "bar-setup",
+            "data-tip": "Choose what goes on the bar — star abilities to pin them",
+            "aria-label": "Choose abilities for the action bar"
+        }, [biSvg("plus-lg", "bi skill-icon")]);
+    }
     // The lock toggle: locked fires on tap, unlocked is edit mode (rearrange).
     function buildLock() {
         var open = !barLocked;
@@ -3313,7 +3339,7 @@
         // A pinned skill whose feed hasn't arrived yet renders as an empty
         // placeholder until Char.Skills fills it in.
         var s = e.s || skillByKey(v);
-        if (!s) return buildEmptySlot(e);
+        if (!s) return buildEmptySlot(e, v);
         var editing = custom && !barLocked;
         var btn = el("button", {
             type: "button", class: "skill " + catClass(s) + (e.idx === pickedSlot ? " picked" : ""),
@@ -3334,12 +3360,20 @@
         return btn;
     }
     // Empty numbered placeholder — a visible drop/assign target in custom mode.
-    function buildEmptySlot(e) {
+    // `gone` is a pinned ability the skills feed doesn't list — one this
+    // character no longer has (a Fated's set changes with each life). It keeps
+    // its name so the slot explains itself instead of reading as a lost icon.
+    function buildEmptySlot(e, gone) {
+        gone = (typeof gone === "string" && (S.skills || []).length) ? gone : null;
         var eb = el("button", {
-            type: "button", class: "skill skill--empty", "data-slot": e.idx, "data-menu": "slot",
-            "aria-label": "Empty slot " + e.label,
-            "data-tip": "Slot " + e.label + " · empty — pin a skill or item, or drag here"
-        }, [el("span", { class: "skill-key", text: e.label })]);
+            type: "button", class: "skill skill--empty" + (gone ? " skill--gone" : ""),
+            "data-slot": e.idx, "data-menu": "slot",
+            "aria-label": gone ? "Slot " + e.label + ": " + gone + ", not available on this character"
+                               : "Empty slot " + e.label,
+            "data-tip": gone ? gone + " · not on this character now — tap to replace"
+                             : "Slot " + e.label + " · empty — pin a skill or item, or drag here"
+        }, [el("span", { class: "skill-key", text: e.label }),
+            gone ? el("span", { class: "skill-name", "aria-hidden": "true", text: gone }) : null]);
         hotbarNodes["e" + e.idx] = { btn: eb, empty: true };
         return eb;
     }
@@ -6326,6 +6360,7 @@
             if (an === "cycle-target") { cycleTarget(1); return; }
             if (an === "clear-target") { clearTarget(); return; }
             if (an === "pad-named") { openNamedExits(act); return; }
+            if (an === "bar-setup") { toggleOverlay("abilities"); return; }
         }
         var tile = e.target.closest(".more-tile[data-panel]");
         if (tile && dom.app.contains(tile)) { setSheet(tile.getAttribute("data-panel")); return; }
@@ -6752,6 +6787,11 @@
         renderAdminStrip();
         updateMicro(); updateAttack();
     }
+    // Before a character is in play there is nothing for the deck to act on;
+    // hud.css gives its space to the terminal (the login menus need it).
+    function markPregame() {
+        if (dom.app) dom.app.classList.toggle("pregame", !S.status && !S.vitals);
+    }
     function reset() {
         S.vitals = null; S.status = null; S.time = null; S.room = null;
         S.equipment = []; S.inventory = null; S.train = null;
@@ -6777,6 +6817,7 @@
         lastSeasonBody = null;
         lastAchvBody = null;
         if (mapMod) mapMod.onReset();
+        markPregame();
         renderQuestTracker();
         renderAll();
     }
@@ -6804,6 +6845,7 @@
         }
 
         dom.app = document.getElementById("connect-app");
+        markPregame();
         dom.vitals = document.getElementById("vitals-bar");
         dom.room = document.getElementById("panel-room");
         dom.occupants = document.getElementById("panel-occupants");
