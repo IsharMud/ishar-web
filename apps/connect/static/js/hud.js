@@ -3080,10 +3080,9 @@
         if (!dom.chatLog || !chatShows(c)) return;   // filtered lines wait in S.chat
         var empty = dom.chatLog.querySelector(".panel-empty");
         if (empty) dom.chatLog.removeChild(empty);
-        var stick = dom.chatLog.scrollTop + dom.chatLog.clientHeight >= dom.chatLog.scrollHeight - 40;
         dom.chatLog.appendChild(chatLine(c));
         while (dom.chatLog.children.length > CHAT_MAX) dom.chatLog.removeChild(dom.chatLog.firstChild);
-        if (stick) dom.chatLog.scrollTop = dom.chatLog.scrollHeight;
+        if (chatPinned) dom.chatLog.scrollTop = dom.chatLog.scrollHeight;
     }
     function chatPlaceholder() {
         for (var i = 0; i < CHAT_SEND.length; i++) {
@@ -3135,6 +3134,25 @@
         form.addEventListener("submit", function (e) { e.preventDefault(); sendChat(input); });
         return form;
     }
+    // The log follows its newest line until the player scrolls up. "At the
+    // bottom" is remembered from the player's last scroll, not measured when
+    // needed: the log shares its column with Tracked Spells, so a spell
+    // landing or dropping resizes it and a fresh measurement would read that
+    // as having scrolled away.
+    var chatPinned = true, chatResize = null;
+    function pinChatLog(log) {
+        chatPinned = true;
+        log.scrollTop = log.scrollHeight;
+        log.addEventListener("scroll", function () {
+            chatPinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+        }, { passive: true });
+        if (chatResize) chatResize.disconnect();
+        if (typeof ResizeObserver === "undefined") return;
+        chatResize = new ResizeObserver(function () {
+            if (chatPinned) log.scrollTop = log.scrollHeight;
+        });
+        chatResize.observe(log);
+    }
     function renderChat() {
         if (!dom.chat) return;
         var head = panelHeader("chat", "Chat", false);
@@ -3150,7 +3168,7 @@
             : el("div", { class: "panel-empty", text: emptyText }));
         dom.chatLog = log;
         fill(dom.chat, [head, chatFilterTabs(), log, chatInputRow()]);
-        log.scrollTop = log.scrollHeight;
+        pinChatLog(log);
     }
 
     // ------------------------------------------------------------------
@@ -6717,7 +6735,7 @@
         if (dom.sheetTitle) dom.sheetTitle.textContent = title;
         dom.app.classList.toggle("sheet-open", !!name);
         api.onLayoutChange();   // the sheet shares the column with the terminal
-        if (name === "chat") { markChatUnread(false); if (dom.chatLog) dom.chatLog.scrollTop = dom.chatLog.scrollHeight; }
+        if (name === "chat") { markChatUnread(false); chatPinned = true; if (dom.chatLog) dom.chatLog.scrollTop = dom.chatLog.scrollHeight; }
         // Overlay apps (abilities/who/gear/character/professions/map) render on
         // open and clear their unread dot — covers the abilities cooldown/mana
         // re-grey too, so no special-case is needed here.
