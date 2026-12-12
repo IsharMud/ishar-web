@@ -13,3 +13,6 @@ over HTTP so the icon sprite loads). See `docs/design/decisions.md`
 
 The demo feed is a worst case for the vitals strip (foe, an extra resource
 and three affects at once). Emulation only — not a real device.
+- `friend-target.png` — the action row with the ✚ control (decisions.md
+  2026-12-12): typical, a two-page bar, the crowded worst case, landscape.
+  Taken before the ⚔ chip's corners were squared on phones.

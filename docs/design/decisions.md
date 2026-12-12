@@ -2921,3 +2921,27 @@ slot menus still offer ordinary targets only. In a room holding nothing
 else, the first press does land on the vendor.
 
 Amends the cycle rule in the attack/assist entry and item 4 above.
+
+## 2026-12-12 — The ✚ target gets a control of its own
+
+**Context.** Beneficial abilities have always followed a second target (✚),
+but it could only be set from an occupant's menu and, on a phone, could not
+be seen at all. A healer had no one-thumb equivalent of the ⚔ chip.
+
+**Decision.**
+
+1. **A ✚ control beside the ⚔ chip** (`Alt+G`, Shift reverses). It walks the
+   group members in the room, tank first, and ends each lap on "self" — no ✚
+   target, so a defensive ability goes out bare. It exists only when there
+   is someone to aim at.
+2. **On the phone deck it is a slot-sized cell** (glyph over the name), not a
+   second pill, so the ⚔ chip keeps the row's spare width. On the landscape
+   rail it is a glyph on the bar tools' line; the name is the ✚-marked row of
+   the group list.
+3. **Paying for the space.** The bar's lock and pager stack in one cell on
+   the portrait deck, and the ⚔ chip's ✕ is dropped on phones: the ⚔ cycle
+   now ends each lap on "no target" everywhere, so it clears itself.
+
+**Known limit.** Grouped *and* a loyal follower present puts five controls
+on the row and the ⚔ chip shrinks to a glyph. The target's name is still on
+its row in Here; a real fix means moving the order-followers control.
