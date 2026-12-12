@@ -1235,6 +1235,11 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 }
 .atk-tgt.hostile:hover { color: var(--hud-hostile); border-color: rgba(214, 75, 75, .8); }
 .atk-tgt.fired { border-color: var(--ac-accent); }
+.atk-friend { flex: none; align-self: center; }
+.atk-friend[hidden] { display: none; }
+.atk-fn { margin-left: .3em; }
+.atk-friend:not(.friendly) .atk-fn { display: none; }
+.atk-friend.friendly { color: var(--hud-friendly); background: var(--ac-ok-wash); border-color: rgba(76, 187, 23, .5); }
 .atk-x {
     flex: none; margin: 0; padding: 2px 8px 2px 6px; cursor: pointer;
     font-family: inherit; font-size: .7rem; font-weight: 700; line-height: 1.2;
@@ -2209,15 +2214,35 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
 
     #hud-act { display: flex; flex-direction: column; gap: 3px; flex: 5 1 0; min-width: 0; }
     #hud-acthead { display: flex; gap: 3px; height: var(--k); }
-    #hud-attack, #hud-bartools { display: contents; }
+    #hud-attack { display: contents; }
+    /* One cell for the bar tools: lock and pager stack in it, so a second
+       page never costs the target chip its width. */
+    #hud-bartools { flex: 0 0 calc((100% - 12px) / 5); flex-direction: column; gap: 2px; min-width: 0; }
+    #hud-acthead #hud-bartools .skill { flex: 1 1 0; width: 100%; min-height: 0; flex-direction: row; gap: 3px; }
+    #hud-bartools .skill + .skill .skill-icon, #hud-bartools .skill:not(:only-child) .skill-icon { width: 14px; height: 14px; }
+    #hud-bartools .skill--pager:not(:only-child) .skill-icon { display: none; }
+    #hud-bartools .skill--pager .skill-key { position: static; transform: none; }
+    /* The cycle ends each lap on "no target", so the ✕ is spare here. */
+    .atk-x { display: none; }
+    .atk-tgt.hostile { border-right: 1px solid rgba(214, 75, 75, .5); border-radius: var(--ac-radius-sm); }
     #hud-acthead .skill { flex: 0 0 calc((100% - 12px) / 5); }
     .atk-chip { flex: 1 1 0; }
     .atk-tgt {
         flex: 1 1 0; max-width: none; padding: 0 8px; text-align: left; font-size: .72rem;
         border-radius: var(--ac-radius-sm);
     }
-    .atk-tgt.hostile { border-radius: var(--ac-radius-sm) 0 0 var(--ac-radius-sm); }
-    .atk-x { min-width: 34px; padding: 0 8px; border-radius: 0 var(--ac-radius-sm) var(--ac-radius-sm) 0; }
+    /* A cell, not a second pill: the ⚔ chip keeps the row's spare width,
+       and a group member's name is short enough for a slot caption. */
+    .atk-friend, .atk-friend.friendly {
+        flex: 0 0 calc((100% - 12px) / 5); display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 1px;
+        align-self: stretch; padding: 0 2px; text-align: center;
+    }
+    .atk-fg { font-size: .95rem; line-height: 1; }
+    .atk-fn, .atk-friend:not(.friendly) .atk-fn {
+        display: block; max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis;
+        font-size: .54rem; line-height: 1.1;
+    }
     #hud-hotbar {
         display: grid; gap: 3px; padding: 0; overflow: visible;
         grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--k);
@@ -2398,6 +2423,8 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
         background: none; border: 0; border-left: 2px solid transparent; cursor: pointer;
     }
     .pad-g.tanking { border-left-color: var(--hud-group); }
+    .pad-g.aimed .pad-gn { color: var(--hud-friendly); }
+    .pad-g.aimed .pad-gn::before { content: "✚ "; }
     .pad-gn { flex: 0 0 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pad-g .grp-cbar { height: 7px; }
     .land .pad-grid {
@@ -2413,6 +2440,12 @@ button.v-tgt:hover { border-color: rgba(214, 75, 75, .8); }
     .land #hud-acthead .skill { flex: 1 1 40%; height: var(--k); }
     .land #hud-acthead .skill--lock, .land #hud-acthead .skill--pager, .land #hud-acthead .skill--setup { height: 28px; }
     .land .atk-chip { order: -1; flex: 1 0 100%; height: 26px; }
+    /* On the rail it shares the bar tools' line as a glyph; the name is the
+       ✚-marked row of the group list on the other rail. */
+    .land .atk-friend, .land .atk-friend.friendly { order: 1; flex: 1 1 20%; height: 28px; }
+    .land .atk-fn, .land .atk-friend:not(.friendly) .atk-fn { display: none; }
+    .land #hud-bartools { display: contents; }
+    .land #hud-acthead #hud-bartools .skill { order: 2; flex: 1 1 20%; width: auto; height: 28px; }
     .land #hud-hotbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .land #hud-sheet {
         grid-area: center; justify-self: end; position: relative; z-index: 30;

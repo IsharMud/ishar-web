@@ -923,6 +923,7 @@
             case "Char.Affects": S.affects = data; stampAffectExpiry(data); renderSelfAffects(); renderTracked(); break;
             case "Group.Update":
                 S.groupRaw = data; applyGroup();
+                updateAttack();   // the ✚ chip tracks who is grouped and here
                 break;
             case "Char.Death":
                 if (mapMod && mapMod.onDeath) mapMod.onDeath(data);
@@ -1554,51 +1555,110 @@
         updateAttack();
     }
 
-    // What Alt+T / Tab may aim the ⚔ target at: live NPCs that aren't vendors,
-    // followers, or friendly-hinted — those stay context-menu-only (the
-    // misclick-safety rule), as do players (PK is never one accidental
-    // keystroke). Feed order (= parser order).
-    function cyclable() {
+    // What Alt+T / Tab may aim the ⚔ target at: live NPCs, in feed (= parser)
+    // order. Never players (PK is not one accidental keystroke) nor your own
+    // followers. Vendors and friendly-hinted NPCs are reachable but walked
+    // last: skipping them outright read as a broken button, while putting
+    // them behind every ordinary candidate keeps a hasty cycle off them.
+    function isGuarded(o) { return !!o.is_shopkeeper || o.hostile_hint === "friendly"; }
+    function ordinaryTargets() {
         return (S.occupants || []).filter(function (o) {
-            return !(o.is_dead || o.is_player || o.is_shopkeeper ||
-                     o.is_loyal_follower || o.is_my_follower || o.hostile_hint === "friendly");
+            return !(o.is_dead || o.is_player || o.is_loyal_follower || o.is_my_follower || isGuarded(o));
+        });
+    }
+    function guardedTargets() {
+        return (S.occupants || []).filter(function (o) {
+            return isGuarded(o) && !(o.is_dead || o.is_player || o.is_loyal_follower || o.is_my_follower);
         });
     }
     function isHot(o) { return o.hostile_hint === "hostile" || !!o.fighting_you; }
-    // The same set, hostiles and anyone beating on you first — for menus.
+    // What a menu offers as targets: the ordinary ones only, hostiles and
+    // anyone beating on you first.
     function attackables() {
-        var list = cyclable();
+        var list = ordinaryTargets();
         return list.filter(isHot).concat(list.filter(function (o) { return !isHot(o); }));
     }
     // Only the first pick prefers a hostile. From there the walk is plain
     // feed order with the position remembered: re-ranking mid-fight (a mob
     // turning on you) or two mobs sharing a handle used to skip candidates.
+    // `seen` counts the ordinary candidates visited this lap; the guarded
+    // ones open up only once it has covered them all. A lap ends on "no
+    // target", so the control clears itself without a separate ✕ (the phone
+    // deck has no room for one).
     function cycleTarget(dir) {
-        var list = cyclable();
-        if (!list.length) return false;
+        var ord = ordinaryTargets(), grd = guardedTargets();
+        if (!ord.length && !grd.length) return false;
         dir = dir < 0 ? -1 : 1;
-        var cur = S.tgtHostile, i = -1;
-        if (cur) {
-            if (list[cur.at] && list[cur.at].handle === cur.handle) i = cur.at;
-            else for (var j = 0; j < list.length; j++) {
-                if (list[j].handle === cur.handle) { i = j; break; }
-            }
+        var cur = S.tgtHostile;
+        function at(list) {
+            if (!cur) return -1;
+            if (cur.list === list && list[cur.at] && list[cur.at].handle === cur.handle) return cur.at;
+            for (var j = 0; j < list.length; j++) if (list[j].handle === cur.handle) return j;
+            return -1;
         }
-        var n;
-        if (i >= 0) n = (i + dir + list.length) % list.length;
-        else {
-            n = dir > 0 ? 0 : list.length - 1;
-            for (var k = 0; k < list.length; k++) {
-                var at = dir > 0 ? k : list.length - 1 - k;
-                if (isHot(list[at])) { n = at; break; }
+        function edge(list) { return dir > 0 ? 0 : list.length - 1; }
+        function firstPick() {
+            if (!ord.length) return { list: grd, i: edge(grd), seen: 0 };
+            for (var k = 0; k < ord.length; k++) {
+                var x = dir > 0 ? k : ord.length - 1 - k;
+                if (isHot(ord[x])) return { list: ord, i: x, seen: 1 };
             }
+            return { list: ord, i: edge(ord), seen: 1 };
         }
-        var o = list[n];
-        S.tgtHostile = { handle: o.handle, desc: stripColor(o.short_desc || o.keyword), at: n };
+        var i = at(ord), g = i < 0 ? at(grd) : -1, next;
+        if (i >= 0) {
+            var seen = cur.seen || 1;
+            next = seen < ord.length ? { list: ord, i: (i + dir + ord.length) % ord.length, seen: seen + 1 }
+                 : grd.length ? { list: grd, i: edge(grd), seen: 0 } : null;
+        } else if (g >= 0) {
+            var h = g + dir;
+            next = (h >= 0 && h < grd.length) ? { list: grd, i: h, seen: 0 } : null;
+        } else {
+            next = firstPick();
+        }
+        if (!next) { clearTarget(); return true; }
+        var o = next.list[next.i];
+        S.tgtHostile = { handle: o.handle, desc: stripColor(o.short_desc || o.keyword),
+                         at: next.i, list: next.list, seen: next.seen };
         renderOccupants();
         renderVitals();
         tickHotbar();
         updateAttack(true);
+        return true;
+    }
+    // Who Alt+G / the ✚ chip may aim beneficial abilities at: group members in
+    // the room, the tank first, then group order. One step past the last is
+    // "no ✚ target" — a defensive ability then goes out bare, which the game
+    // resolves to yourself.
+    function friendTargets() {
+        var self = S.status ? firstWord(String(S.status.name || "")).toLowerCase() : "";
+        var out = [];
+        ((S.group && S.group.members) || []).forEach(function (m) {
+            var name = stripColor(String(m.name || ""));
+            if (m.in_room === false || firstWord(name).toLowerCase() === self) return;
+            var o = groupMemberOcc(m);
+            if (o) out[m.is_tank ? "unshift" : "push"]({ handle: o.handle, desc: firstWord(name), tank: !!m.is_tank });
+        });
+        return out;
+    }
+    function cycleFriend(dir) {
+        var list = friendTargets();
+        if (!list.length && !S.tgtFriendly) return false;
+        dir = dir < 0 ? -1 : 1;
+        var i = -1;
+        if (S.tgtFriendly) for (var j = 0; j < list.length; j++) {
+            if (list[j].handle === S.tgtFriendly.handle) { i = j; break; }
+        }
+        // Positions run -1 (none) .. length-1, wrapping through none.
+        var span = list.length + 1;
+        var n = ((i + 1 + dir) % span + span) % span - 1;
+        if (!S.tgtFriendly && i < 0) n = dir > 0 ? 0 : list.length - 1;
+        S.tgtFriendly = n < 0 ? null : { handle: list[n].handle, desc: list[n].desc };
+        renderOccupants();
+        renderVitals();
+        renderGroup();
+        tickHotbar();
+        updateAttack(false, true);
         return true;
     }
     function clearTarget() {
@@ -2568,13 +2628,18 @@
         fill(dom.padGrp, rows.map(function (r) {
             var menu = hasRowMenu(r.x, "member", selfName);
             return el(menu ? "button" : "div", {
-                type: menu ? "button" : null, class: "pad-g" + (r.x.is_tank ? " tanking" : ""),
+                type: menu ? "button" : null,
+                class: "pad-g" + (r.x.is_tank ? " tanking" : "") + (isFriendTarget(r.x) ? " aimed" : ""),
                 "data-menu": menu ? "grp" : null, "data-gkind": menu ? "member" : null, "data-gidx": menu ? r.i : null
             }, [
                 el("span", { class: "pad-gn", text: stripColor(String(r.x.name || "")) }),
                 el("span", { class: "grp-cbar" }, el("span", { class: hpTintClass(r.x.hp_pct), style: "width:" + clamp(r.x.hp_pct, 0, 100) + "%" }))
             ]);
         }));
+    }
+    function isFriendTarget(m) {
+        var o = S.tgtFriendly ? groupMemberOcc(m) : null;
+        return !!o && o.handle === S.tgtFriendly.handle;
     }
     // Your own row never has actions; other members always have at least Tell.
     // An ally is only actionable through its occupant entry — out of the room
@@ -3545,10 +3610,12 @@
         dom.attackChip = el("span", { class: "atk-chip" });
         dom.attack.appendChild(dom.attackBtn);
         dom.attack.appendChild(dom.orderBtn);
+        dom.friendBtn = el("button", { type: "button", class: "atk-tgt atk-friend", "data-act": "cycle-friend", hidden: true });
         dom.attack.appendChild(dom.attackChip);
+        dom.attack.appendChild(dom.friendBtn);
         updateAttack();
     }
-    function updateAttack(pulse) {
+    function updateAttack(pulse, pulseFriend) {
         if (!dom.attackBtn) return;
         dom.attack.hidden = !S.connected;
         var t = S.tgtHostile;
@@ -3576,6 +3643,16 @@
         }));
         fill(dom.attackChip, kids);
         if (pulse) flashSlot(dom.attackChip.firstChild);
+        // The ✚ control exists only when there is someone to aim at; alone,
+        // a defensive ability can only ever mean yourself.
+        var f = S.tgtFriendly;
+        dom.friendBtn.hidden = !S.connected || !(f || friendTargets().length);
+        dom.friendBtn.classList.toggle("friendly", !!f);
+        dom.friendBtn.setAttribute("aria-label",
+            (f ? "Beneficial target: " + f.desc : "Beneficial abilities go to yourself") + " — cycle (Alt+G)");
+        fill(dom.friendBtn, [el("span", { class: "atk-fg", "aria-hidden": "true", text: "✚" }),
+                             el("span", { class: "atk-fn", text: f ? f.desc : "self" })]);
+        if (pulseFriend) flashSlot(dom.friendBtn);
         if (tipAnchor && dom.attack.contains(tipAnchor)) hideTip();
     }
     // Structured tips for the cluster (tipDataFor routes here): each control
@@ -3587,7 +3664,7 @@
                      : { name: "Assist", key: "Alt+A", sub: "join your group's fight — no ⚔ target" };
         }
         if (act === "cycle-target") {
-            var n = attackables().length;
+            var n = ordinaryTargets().length + guardedTargets().length;
             return { name: t ? t.desc : "No ⚔ target", key: "Alt+T",
                      sub: n ? "cycle " + n + " target" + (n === 1 ? "" : "s") + " · Tab on empty input"
                             : "nothing attackable here" };
@@ -3597,6 +3674,12 @@
             return t ? { name: "Order followers → " + t.desc, key: "Alt+O",
                          sub: o ? "order followers kill " + firstWord(o.keyword) : "order followers kill" }
                      : { name: "Order followers attack", key: "Alt+O", sub: "set a ⚔ target first" };
+        }
+        if (act === "cycle-friend") {
+            var f = S.tgtFriendly, fn = friendTargets().length;
+            return { name: f ? "✚ " + f.desc : "No ✚ target", key: "Alt+G",
+                     sub: f ? "heals and buffs go to " + f.desc + " · tap for the next group member"
+                            : "heals and buffs go to you · tap to aim at " + (fn === 1 ? "your group member" : "the tank") };
         }
         return { name: "Clear target" };
     }
@@ -3787,6 +3870,10 @@
                 if (cycleTarget(e.shiftKey ? -1 : 1)) e.preventDefault();
                 return;
             }
+            if (altCombo && e.code === "KeyG") {
+                if (cycleFriend(e.shiftKey ? -1 : 1)) e.preventDefault();
+                return;
+            }
             if (altCombo && !e.shiftKey && e.code === "KeyA") {
                 if (fireAttack()) e.preventDefault();
                 return;
@@ -3823,6 +3910,7 @@
                     { keys: ["Ctrl+1…0"], desc: "Same, once the client runs installed or fullscreen — tabbed browsers keep Ctrl+digit for themselves" },
                     { keys: ["Alt+`"], desc: "Flip to the other action-bar page" },
                     { keys: ["Alt+T", "Shift+Alt+T"], desc: "Cycle the ⚔ target forward / backward (Tab on an empty input does the same)" },
+                    { keys: ["Alt+G", "Shift+Alt+G"], desc: "Cycle the ✚ target through your group in the room, tank first — heals and buffs go to it (the ✚ chip on touch)" },
                     { keys: ["Alt+A"], desc: "Attack the ⚔ target — with none set, assist your group's fight" },
                     { keys: ["Alt+O"], desc: "Order loyal followers to attack the ⚔ target" }
                 ],
@@ -6377,6 +6465,7 @@
             if (an === "order-followers") { orderFollowersAttack(); return; }
             if (an === "cycle-target") { cycleTarget(1); return; }
             if (an === "clear-target") { clearTarget(); return; }
+            if (an === "cycle-friend") { cycleFriend(1); return; }
             if (an === "pad-named") { openNamedExits(act); return; }
             if (an === "bar-setup") { toggleOverlay("abilities"); return; }
         }
