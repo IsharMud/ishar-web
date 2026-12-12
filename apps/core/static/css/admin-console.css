@@ -879,6 +879,7 @@ a.ac-row__link:hover { color: var(--ac-accent); }
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.ac-table thead th.ac-table__num { text-align: right; }
 /* Rank column: narrow, dim; the podium (top three) reads amber. */
 .ac-table__rank {
     width: 1%;
