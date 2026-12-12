@@ -20,7 +20,8 @@
             <p class="ac-hero__sub">
                 Bought in-game with
                 <a href="{% url 'help_page' help_topic='Renown' %}#topic">renown</a>
-                &mdash; each tier of an upgrade costs more than the last.
+                &mdash; tiers grow costlier as you climb, and hardcore and Fated
+                characters pay on their own price track.
             </p>
         </div>
 {% if upgrades %}
@@ -51,8 +52,11 @@
                     </a>
                 </div>
                 <div class="ac-row__meta">
-                    <span title="Renown cost of each tier: {{ upgrade.tiers|join:', ' }}">
-                        {% bi "coin" %} {{ upgrade.tiers|join:" › " }}
+                    <span class="w-100" title="Classic: renown cost of each tier: {{ upgrade.tiers|join:', ' }}">
+                        {% bi "coin" %} Classic <span class="mono">{{ upgrade.tiers|join:" › " }}</span>
+                    </span>
+                    <span class="w-100" title="Hardcore and Fated: renown cost of each tier: {{ upgrade.hardcore_tiers|join:', ' }}">
+                        {% bi "bezier2" %} Hardcore/Fated <span class="mono">{{ upgrade.hardcore_tiers|join:" › " }}</span>
                     </span>
                 </div>
             </div>
