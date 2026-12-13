@@ -90,5 +90,42 @@
     </div>
 {% endif %}
 
+{% if climbs %}
+    <div class="ac-panel" id="climbing">
+        <div class="ac-panel__h">
+            {% bi "graph-up-arrow" %}
+            Climbing now
+            <a class="anchor-link" href="#climbing" aria-label="Link to this section: Climbing now"></a>
+        </div>
+        <p class="ac-panel__hint">
+            Living threads with their knots tied, ordered by the Tension they stake.
+            Nothing here is banked until the eleventh prayer ascends.
+        </p>
+        <div class="ac-tablewrap">
+            <table class="ac-table">
+                <caption class="visually-hidden">Fated climbs in progress this season.</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Character</th>
+                        <th class="ac-table__num" scope="col" title="Knots tied into this life">Knots</th>
+                        <th class="ac-table__num" scope="col" title="Net Tension locked when the knots were tied">Tension</th>
+                        <th class="ac-table__num" scope="col" title="Remorts this life, of the summit">Remorts</th>
+                    </tr>
+                </thead>
+                <tbody>
+{% for climb in climbs %}
+                    <tr>
+                        <td>{{ climb.player.player_link }}</td>
+                        <td class="ac-table__num">{{ climb.knots }}</td>
+                        <td class="ac-table__num">{{ climb.player.tension_locked }}</td>
+                        <td class="ac-table__num">{{ climb.player.remorts }}/{{ summit }}</td>
+                    </tr>
+{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+
 </div>
 {% endblock content %}

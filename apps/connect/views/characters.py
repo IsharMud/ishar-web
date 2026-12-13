@@ -42,7 +42,7 @@ class ConnectCharactersView(MapJSONMixin, NeverCacheMixin, View):
         characters = [
             {
                 "name": player.name,
-                "level": player.true_level,
+                "level": player.level,
                 "is_immortal": (
                     player.true_level >= settings.MIN_IMMORTAL_LEVEL
                 ),
@@ -51,7 +51,7 @@ class ConnectCharactersView(MapJSONMixin, NeverCacheMixin, View):
             }
             for player in request.user.players.filter(
                 is_deleted=False,
-            ).order_by("-true_level", "name")
+            ).select_related("common").order_by("-common__level", "name")
         ]
 
         try:

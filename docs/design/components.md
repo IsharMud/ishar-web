@@ -336,7 +336,8 @@ scrolls horizontally on phones so the page never overflows. Headers are
 uppercase/dim; sortable ones wrap their label in an `.ac-table__sort`
 `<button>` — sort state lives on `th[aria-sort]` (arrow via `::after`, amber
 when active), applied by a small vanilla-JS sorter (see `leaders.html`).
-Numeric cells take `.ac-table__num` (right-aligned, tabular-nums); the rank
+Numeric cells and their headers take `.ac-table__num` (right-aligned,
+tabular-nums); the rank
 column is `.ac-table__rank` (`--top` = amber podium); `.ac-table__sub` is a
 dim second line inside a cell (class under player name).
 ```html

@@ -85,8 +85,14 @@
                         {{ leader.player_link }}
                         <span class="ac-table__sub">{{ leader.common.player_class }}</span>
                     </td>
-                    <td class="ac-table__num" data-key="{{ leader.display_level }}">{{ leader.display_level }}</td>
-                    <td class="ac-table__num" data-key="{{ leader.display_remorts }}">{{ leader.display_remorts }}</td>
+                    <td class="ac-table__num" data-key="{{ leader.level }}">
+                        {{ leader.level }}{% if leader.best_level %}
+                        <span class="ac-table__sub" title="Highest level reached">best {{ leader.best_level }}</span>{% endif %}
+                    </td>
+                    <td class="ac-table__num" data-key="{{ leader.remorts }}">
+                        {{ leader.remorts }}{% if leader.best_remorts %}
+                        <span class="ac-table__sub" title="Most remorts reached">best {{ leader.best_remorts }}</span>{% endif %}
+                    </td>
                     <td class="ac-table__num" data-key="{{ leader.statistics.total_renown }}">{{ leader.statistics.total_renown|intcomma }}</td>
                     <td class="ac-table__num" data-key="{{ leader.statistics.total_challenges }}">{{ leader.statistics.total_challenges }}</td>
                     <td class="ac-table__num" data-key="{{ leader.statistics.total_quests }}">{{ leader.statistics.total_quests }}</td>

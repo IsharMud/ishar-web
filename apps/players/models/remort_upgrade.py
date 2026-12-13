@@ -54,15 +54,15 @@ class RemortUpgrade(models.Model):
         help_text=_("Bonus of the remort upgrade."),
         verbose_name=_("Bonus")
     )
+    # The game prices HARDCORE (Fated) characters from the "survival_*"
+    #   columns; the names predate the game types' current meaning.
     survival_scale = models.IntegerField(
-        help_text=_("Scale of the remort upgrade, for survival players."),
-        verbose_name=_("Survival Scale"),
+        help_text=_("Scale of the remort upgrade, for hardcore players."),
+        verbose_name=_("Hardcore Scale"),
     )
     survival_renown_cost = models.IntegerField(
-        help_text=_(
-            "Renown cost of the remort upgrade, for survival players."
-        ),
-        verbose_name=_("Survival Renown Cost"),
+        help_text=_("Renown cost of the remort upgrade, for hardcore players."),
+        verbose_name=_("Hardcore Renown Cost"),
     )
     reward_skill = models.ForeignKey(
         to=Skill,
@@ -93,42 +93,24 @@ class RemortUpgrade(models.Model):
     def anchor(self) -> str:
         return self.name.strip().lower().replace("_", "-")
 
-    def calculate_tiers(self, survival: bool) -> list:
-        # Create a list of the cost for each tier of the remort upgrade.
-        tiers = []
-
-        # Return the initialized empty list for disabled upgrades.
+    def calculate_tiers(self, hardcore: bool) -> list:
+        # Renown cost of each tier, 1..max_value: price × ceil(tier / scale),
+        #   as the game charges it (person.c get_character_upgrade_investment).
         if self.can_buy is not True:
-            return tiers
-
-        # Calculate with either classic or survival cost and scale.
-        max_value = self.max_value
-        price = self.renown_cost
-        scale = self.scale
-        if survival is True:
-            price = self.survival_renown_cost
-            scale = self.survival_scale
-
-        cost = 0
-        value = 0
-        while value <= max_value:
-            i = 1
-            cost += price
-            while i <= scale:
-                i += 1
-                value += 1
-                if value > max_value:
-                    break
-                tiers.append(cost)
-        return tiers
+            return []
+        price, scale = self.renown_cost, self.scale
+        if hardcore:
+            price, scale = self.survival_renown_cost, self.survival_scale
+        scale = max(1, scale)
+        return [price * -(-tier // scale) for tier in range(1, self.max_value + 1)]
 
     @property
-    def survival_tiers(self) -> list:
-        return self.calculate_tiers(survival=True)
+    def hardcore_tiers(self) -> list:
+        return self.calculate_tiers(hardcore=True)
 
     @property
     def tiers(self) -> list:
-        return self.calculate_tiers(survival=False)
+        return self.calculate_tiers(hardcore=False)
 
     def natural_key(self) -> str:
         # Natural key is remort upgrade name.

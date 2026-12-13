@@ -38,11 +38,11 @@
             <div class="ac-row__main">
                 <div class="ac-row__title">{{ player.player_link }}</div>
                 <div class="ac-row__meta">
-                    <span title="Level {{ player.true_level }}">
-                        {% bi "bar-chart" %} level {{ player.true_level }}
+                    <span title="Level {{ player.level }}">
+                        {% bi "bar-chart" %} level {{ player.level }}
                     </span>
-                    <span title="{{ player.display_remorts }} remort{{ player.display_remorts|pluralize }}">
-                        {% bi "arrow-repeat" %} {{ player.display_remorts }} remort{{ player.display_remorts|pluralize }}
+                    <span title="{{ player.remorts }} remort{{ player.remorts|pluralize }}">
+                        {% bi "arrow-repeat" %} {{ player.remorts }} remort{{ player.remorts|pluralize }}
                     </span>
                 </div>
             </div>

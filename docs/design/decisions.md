@@ -2945,3 +2945,34 @@ be seen at all. A healer had no one-thumb equivalent of the ⚔ chip.
 **Known limit.** Grouped *and* a loyal follower present puts five controls
 on the row and the ⚔ chip shrinks to a glyph. The target's name is still on
 its row in Here; a real fix means moving the order-followers control.
+
+## 2026-12-12 — Live level and remorts are the standing; records are context
+
+**Context.** Since ishar-web#50 the leaderboard, profile and portal showed a
+hardcore character's `player_stats.hardcore_level` / `hardcore_remorts`, and
+Who's Online showed `players.true_level`. The game only ever raises all
+three, so a remorted character read "level 20" and a dead-and-restarted one
+read its old best. Players use Who's Online to find a group in their level
+range; a column of 20s defeats it (isharmud/ishar-web#210).
+
+**Decision.**
+
+1. **Every surface shows and ranks by the live values**:
+   `player_common.level` (`Player.level`) and `players.remorts`.
+   `true_level` is used only for the immortal gate.
+2. **A hardcore record above the live value is shown as secondary context**
+   (`best_level` / `best_remorts`): a dim `best N` line in the leaderboard
+   cell, and a "best run" line on the profile. It never ranks. Trial
+   eligibility still counts the record, since it asks what a player has
+   achieved, not where they stand.
+3. **The season Tension board lists climbs in progress** in a panel below
+   the banked ranking: living Fated characters with knots tied, ordered by
+   locked Tension, then remorts, with no `#` column: the banked table keeps
+   its rule that only a completed climb ranks.
+4. **Remort upgrades show both price tracks**, Classic and Hardcore/Fated,
+   on each row. The game prices hardcore characters from the `survival_*`
+   columns, so the site labels them as hardcore.
+
+**Notes.** Numeric `.ac-table` headers now right-align over their values
+(`thead th.ac-table__num`); the generic `thead th` rule had been
+out-ranking `.ac-table__num` on every table.
