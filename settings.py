@@ -287,9 +287,10 @@ MUD_PORT = int(getenv("MUD_PORT", 23))
 
 # Test server (the staging box's game). Who may open a test session is decided
 # by apps.connect.testserver from the staging season's beta state. An empty
-# MUD_TEST_HOST removes the test option from /connect entirely.
+# MUD_TEST_HOST removes the test option from /connect entirely. Staging publishes
+# its telnet proxy on host port 9999, not 23.
 MUD_TEST_HOST = getenv("MUD_TEST_HOST", "staging.isharmud.com")
-MUD_TEST_PORT = int(getenv("MUD_TEST_PORT", 23))
+MUD_TEST_PORT = int(getenv("MUD_TEST_PORT", 9999))
 
 # Web deploy button (#1754). The God-gated deploy page (/portal/deploy/) POSTs
 # to an endpoint that talks to the host deploy agent over this bind-mounted unix

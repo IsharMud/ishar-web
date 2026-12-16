@@ -257,7 +257,7 @@ HELPTAB = Path(MUD_HOME, "lib/Misc/helptab")
 MUD_HOST = "isharmud.com"
 MUD_PORT = 23
 MUD_TEST_HOST = "staging.isharmud.com"
-MUD_TEST_PORT = 23
+MUD_TEST_PORT = 9999
 
 # Alignments.
 ALIGNMENTS = {
