@@ -14,6 +14,7 @@ from apps.core.models.unsigned import UnsignedAutoField
 
 from .choices import (
     FeedbackResolution,
+    GithubState,
     FeedbackSource,
     FeedbackState,
     FeedbackType,
@@ -156,6 +157,39 @@ class Feedback(models.Model):
         help_text="GitHub issue URL, once the report is promoted.",
         verbose_name="GitHub Issue URL",
     )
+    # The four github_* status columns below are written only by the game's
+    # feedback-github worker (ishar-mud `feedback_github.rs`); the site reads.
+    github_state = models.CharField(
+        max_length=16,
+        db_column="github_state",
+        choices=GithubState,
+        blank=True,
+        null=True,
+        help_text="The promoted issue's state on GitHub, as last read.",
+        verbose_name="GitHub State",
+    )
+    github_pr_url = models.CharField(
+        max_length=255,
+        db_column="github_pr_url",
+        blank=True,
+        null=True,
+        help_text="The merged PR that fixed the issue, if any.",
+        verbose_name="Fix PR URL",
+    )
+    github_pr_merged_at = models.DateTimeField(
+        db_column="github_pr_merged_at",
+        blank=True,
+        null=True,
+        help_text="When the fix PR merged.",
+        verbose_name="Fix Merged At",
+    )
+    github_checked_at = models.DateTimeField(
+        db_column="github_checked_at",
+        blank=True,
+        null=True,
+        help_text="When the game last read the issue from GitHub.",
+        verbose_name="GitHub Checked At",
+    )
     created_at = models.DateTimeField(
         db_column="created_at",
         blank=True,
@@ -261,6 +295,15 @@ class Feedback(models.Model):
 
     def is_promoted(self) -> bool:
         return bool(self.github_issue_url)
+
+    def has_merged_fix(self) -> bool:
+        return bool(self.github_pr_merged_at)
+
+    @property
+    def github_pr_label(self) -> str:
+        """`#1902` from a PR url; the url itself if it has no number."""
+        tail = (self.github_pr_url or "").rstrip("/").rsplit("/", 1)[-1]
+        return f"#{tail}" if tail.isdigit() else (self.github_pr_url or "")
 
     def is_bug(self) -> bool:
         return self.feedback_type == FeedbackType.BUG

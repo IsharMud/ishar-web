@@ -25,6 +25,7 @@ FLAG_FILTERS = {
     "private": Q(is_private=True),
     "promoted": Q(github_issue_url__isnull=False),
     "claude": Q(claude_assigned()),
+    "merged": Q(github_pr_merged_at__isnull=False),
 }
 
 SORTS = {
@@ -81,7 +82,7 @@ class FeedbackDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
             active=Count("pk", filter=SHOW_FILTERS["active"]),
             unacked=Count("pk", filter=FLAG_FILTERS["unacked"]),
             in_progress=Count("pk", filter=SHOW_FILTERS["in_progress"]),
-            bountied=Count("pk", filter=FLAG_FILTERS["bountied"]),
+            merged=Count("pk", filter=SHOW_FILTERS["active"] & FLAG_FILTERS["merged"]),
         )
         context.update({
             "feedback_types": FeedbackType.choices,

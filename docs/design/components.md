@@ -94,6 +94,8 @@ Uppercase pill; `--muted/--ok/--info/--warn/--danger/--accent/--immortal`
 modifiers (`--immortal` is the cyan account-status pill). Add
 `.ac-pill--status` to get a leading dot (a `::before`, so JS may swap the label
 via `textContent`), and `.ac-pill--live` to make that dot pulse.
+A pill can be an `<a>` (a GitHub issue or fix PR): anchors keep their
+variant color and drop the underline, so no utility classes are needed.
 ```html
 <span class="ac-pill ac-pill--status ac-pill--ok ac-pill--live">agent online</span>
 ```

@@ -42,6 +42,14 @@ class FeedbackResolution(TextChoices):
     OTHER = "other", _("Other")
 
 
+class GithubState(TextChoices):
+    """`feedback.github_state` — the promoted issue's state, read from GitHub."""
+
+    OPEN = "open", _("Open")
+    COMPLETED = "completed", _("Closed as completed")
+    NOT_PLANNED = "not_planned", _("Closed as not planned")
+
+
 class CommentSource(TextChoices):
     """`feedback_comments.source` ENUM('game','discord','system')."""
 

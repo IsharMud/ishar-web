@@ -4,6 +4,7 @@ from .choices import (
     FeedbackSource,
     FeedbackState,
     FeedbackType,
+    GithubState,
     SyncAction,
     SyncStatus,
 )
@@ -21,6 +22,7 @@ __all__ = (
     "FeedbackState",
     "FeedbackSyncTask",
     "FeedbackType",
+    "GithubState",
     "SyncAction",
     "SyncStatus",
     "claude_assigned",

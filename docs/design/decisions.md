@@ -3009,3 +3009,26 @@ bugs to Claude. Both were a click into each report's detail page.
    outward effect (Discord echoes, one `@claude` run per report), because a
    mis-tapped bulk button on a phone is costly.
 
+
+## 2026-12-17 — Triage shows when a report's fix has merged; Fix Merged replaces the Bountied tile
+
+**Context.** After a release, the reports it fixed still read as open until
+someone checked each promoted report's issue on GitHub. The site holds no
+GitHub token, so the game's worker now records each promoted, still-active
+report's issue state and the merged PR that fixed it on the `feedback` row
+(isharmud/ishar-mud#2155, `docs/feedback_sync_contract.md`).
+
+**Decision.**
+
+1. **A green "merged" pill on the row links the fix PR**, and the detail page
+   shows the GitHub state, the time of the last check, and the PR. The pill
+   appears only when a fix has merged; an open issue with no fix gets no mark.
+2. **A Merged filter, and a Fix Merged tile in place of Bountied.** The tile
+   counts active reports whose fix has merged: the one number that says there
+   is work to close after a release. Its flow is to tap the tile, select the
+   page, and bulk Resolve. Bountied counted bounties ever awarded, closed
+   reports included, which isn't a triage signal. It stays as a filter chip.
+3. **Linked pills are a component concern.** An `<a class="ac-pill">` keeps
+   its variant color and drops the underline in `admin-console.css`, so
+   templates no longer patch links with `text-decoration-none`. That fixed a
+   green pill rendering blue link text.

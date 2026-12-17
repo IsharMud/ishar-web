@@ -115,6 +115,16 @@
 .ac-pill--danger  { color: var(--ac-danger); border-color: rgba(214,75,75,.45); background: var(--ac-danger-wash); }
 .ac-pill--accent  { color: var(--ac-accent); border-color: rgba(255,170,119,.45); background: var(--ac-wash); }
 .ac-pill--immortal { color: var(--ac-immortal); border-color: rgba(0,183,235,.4); background: rgba(0,183,235,.1); }
+/* A linked pill keeps its variant color, not the link color. */
+a.ac-pill { text-decoration: none; }
+a.ac-pill:link, a.ac-pill:visited { color: var(--ac-dim); }
+a.ac-pill--ok:link,       a.ac-pill--ok:visited       { color: var(--ac-ok); }
+a.ac-pill--info:link,     a.ac-pill--info:visited     { color: var(--ac-info); }
+a.ac-pill--warn:link,     a.ac-pill--warn:visited     { color: var(--ac-warn); }
+a.ac-pill--danger:link,   a.ac-pill--danger:visited   { color: var(--ac-danger); }
+a.ac-pill--accent:link,   a.ac-pill--accent:visited   { color: var(--ac-accent); }
+a.ac-pill--immortal:link, a.ac-pill--immortal:visited { color: var(--ac-immortal); }
+a.ac-pill:hover { filter: brightness(1.2); }
 /* Status pills carry a leading dot as a pseudo-element so JS may replace the
    label via textContent (no innerHTML) without wiping the dot. */
 .ac-pill--status::before {

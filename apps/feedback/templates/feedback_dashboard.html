@@ -53,10 +53,10 @@
             <span class="ac-tile__n">{{ counts.in_progress }}</span>
             <span class="ac-tile__label">In Progress</span>
         </a>
-        <a class="ac-tile {% if counts.bountied %}ac-tile--warn{% else %}ac-tile--muted{% endif %}{% if current.flag == 'bountied' %} ac-tile--active{% endif %}"
-           href="{% url 'feedback' %}?flag=bountied">
-            <span class="ac-tile__n">{{ counts.bountied }}</span>
-            <span class="ac-tile__label">Bountied</span>
+        <a class="ac-tile {% if counts.merged %}ac-tile--ok{% else %}ac-tile--muted{% endif %}{% if current.flag == 'merged' %} ac-tile--active{% endif %}"
+           href="{% url 'feedback' %}?flag=merged" title="Active reports whose fix has merged on GitHub">
+            <span class="ac-tile__n">{{ counts.merged }}</span>
+            <span class="ac-tile__label">Fix Merged</span>
         </a>
     </div>
 
@@ -133,6 +133,10 @@
 {% endif %}
 {% if report.github_issue_url %}
                     <a href="{{ report.github_issue_url }}" target="_blank" rel="noopener" title="GitHub issue">{% bi "github" css="text-info" label="GitHub issue" %}</a>
+{% endif %}
+{% if report.has_merged_fix %}
+                    <a class="ac-pill ac-pill--ok" href="{{ report.github_pr_url }}" target="_blank" rel="noopener"
+                       title="Fix {{ report.github_pr_label }} merged {{ report.github_pr_merged_at|naturaltime }}">{% bi "git" %} merged</a>
 {% endif %}
                     <span data-role="claude" title="Assigned to Claude"{% if not report.claude_assigned %} hidden{% endif %}>{% bi "robot" css="text-info" label="Assigned to Claude" %}</span>
                 </div>
