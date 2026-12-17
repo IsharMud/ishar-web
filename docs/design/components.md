@@ -409,6 +409,39 @@ explainer, the knot menu and the Loom panel. Status: **formalized.**
 turns ok (challenges). `:target` washes a deep-linked row amber (row `id`s +
 fragment links). Status: **formalized.**
 
+### `.ac-row__pick` + `.ac-rows__head` + `.ac-bulk` — selectable list
+Bulk actions over an `.ac-rows` list. Each row leads with an
+`.ac-row__pick` label around a native checkbox (amber via `accent-color`;
+the label is the tap target, 2.75rem on coarse pointers); a picked row takes
+the amber wash through `:has()`, so no class bookkeeping. An
+`<label class="ac-rows__head">` at the top of the list selects the page
+(indeterminate when partial). The verbs live in an `.ac-bulk` bar after the
+list: `hidden` until something is picked, then sticky to the viewport's
+bottom edge. It holds `__count`, an optional `__note` field, `__actions` and an
+`__clear` button. On phones the count and clear share the top line and the
+verbs split one full-width line. Results come back as an `.ac-note` above the
+list with a `.ac-note__list` of the rows that were skipped or failed; those
+rows stay picked.
+```html
+<div class="ac-rows">
+  <label class="ac-rows__head">
+    <span class="ac-row__pick"><input type="checkbox" id="pick-all"></span>
+    <span>Select page</span>
+  </label>
+  <div class="ac-row">
+    <label class="ac-row__pick"><input type="checkbox" value="7" aria-label="Select #7"></label>
+    …
+  </div>
+</div>
+<div class="ac-bulk" hidden>
+  <span class="ac-bulk__count">3 selected</span>
+  <input class="ac-field ac-bulk__note">
+  <div class="ac-bulk__actions">{# .ac-btn verbs #}</div>
+  <button class="ac-btn ac-bulk__clear" aria-label="Clear selection">{% bi "x-lg" %}</button>
+</div>
+```
+Used: feedback triage. Status: **formalized.**
+
 ### Container variants
 `.ac` (60rem) is the default console width; `.ac--wide` (72rem) for list-heavy
 surfaces. `.ac-cta--accent` is the amber non-destructive primary (red stays

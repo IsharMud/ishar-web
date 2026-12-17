@@ -18,6 +18,7 @@ The table is game/daemon-owned, so this model is `managed = False`. See
 `docs/feedback_sync_contract.md` in ishar-mud for the wire contract.
 """
 from django.db import models
+from django.db.models import Exists, OuterRef
 
 from apps.core.models.unsigned import UnsignedAutoField
 
@@ -122,3 +123,16 @@ class FeedbackSyncTask(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_action_display()} on #{self.feedback_id} ({self.status})"
+
+
+def claude_assigned() -> Exists:
+    """
+    Boolean expression for "this report has been handed to Claude" — the queue
+    row is the only record of an assignment the website has. A parked (`error`)
+    task never reached GitHub, so it doesn't count.
+    """
+    return Exists(
+        FeedbackSyncTask.objects.filter(
+            feedback=OuterRef("pk"), action=SyncAction.ASSIGN_CLAUDE
+        ).exclude(status=SyncStatus.ERROR)
+    )

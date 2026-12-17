@@ -2976,3 +2976,36 @@ range; a column of 20s defeats it (isharmud/ishar-web#210).
 **Notes.** Numeric `.ac-table` headers now right-align over their values
 (`thead th.ac-table__num`); the generic `thead th` rule had been
 out-ranking `.ac-table__num` on every table.
+
+## 2026-12-17 — Feedback triage gets bulk actions, and lists get a selection pattern
+
+**Context.** Triage was one report at a time. Two jobs make that slow: after a
+release, closing the batch of reports it fixed; and handing a run of fresh
+bugs to Claude. Both were a click into each report's detail page.
+
+**Decision.**
+
+1. **Three bulk verbs: Ack, Assign Claude (Gods), Resolve.** Each report runs
+   through the same service call as its own button, one transaction per
+   report, so one bad row can't roll back the rest. Assign Claude also
+   acknowledges, so the claim and its Discord echo happen as they would by
+   hand. One optional note goes along as the resolution note or as Claude's
+   instructions.
+2. **A verb that doesn't fit a report skips it rather than forcing it.**
+   Resolve never turns a won't-fix or duplicate into "fixed"; Assign Claude
+   skips closed reports and any report Claude already has, so a re-run never
+   posts a second `@claude` comment. The response lists every skip with its
+   reason. Skipped and failed rows stay picked; done rows are unpicked and
+   repainted in place.
+3. **"Assigned to Claude" is read from the outbox.** A queued or delivered
+   `assign_claude` task in `feedback_sync_queue` is the only record the site
+   has; a parked (`error`) task doesn't count. It drives a robot mark on the
+   row and a **Claude** flag filter. With the filter on, select the page and
+   resolve: that is the after-release sweep.
+4. **Selection is a console pattern, not a feedback one** (`.ac-row__pick`,
+   `.ac-rows__head`, `.ac-bulk`; see components.md). Any future list that
+   needs bulk verbs uses it.
+5. **Bulk verbs confirm first.** A native `confirm()` names the count and the
+   outward effect (Discord echoes, one `@claude` run per report), because a
+   mis-tapped bulk button on a phone is costly.
+

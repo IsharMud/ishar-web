@@ -9,7 +9,7 @@ from .choices import (
 )
 from .comment import FeedbackComment
 from .feedback import Feedback
-from .sync import FeedbackSyncTask
+from .sync import FeedbackSyncTask, claude_assigned
 
 
 __all__ = (
@@ -23,4 +23,5 @@ __all__ = (
     "FeedbackType",
     "SyncAction",
     "SyncStatus",
+    "claude_assigned",
 )
