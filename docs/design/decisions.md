@@ -2976,3 +2976,59 @@ range; a column of 20s defeats it (isharmud/ishar-web#210).
 **Notes.** Numeric `.ac-table` headers now right-align over their values
 (`thead th.ac-table__num`); the generic `thead th` rule had been
 out-ranking `.ac-table__num` on every table.
+
+## 2026-12-17 — Feedback triage gets bulk actions, and lists get a selection pattern
+
+**Context.** Triage was one report at a time. Two jobs make that slow: after a
+release, closing the batch of reports it fixed; and handing a run of fresh
+bugs to Claude. Both were a click into each report's detail page.
+
+**Decision.**
+
+1. **Three bulk verbs: Ack, Assign Claude (Gods), Resolve.** Each report runs
+   through the same service call as its own button, one transaction per
+   report, so one bad row can't roll back the rest. Assign Claude also
+   acknowledges, so the claim and its Discord echo happen as they would by
+   hand. One optional note goes along as the resolution note or as Claude's
+   instructions.
+2. **A verb that doesn't fit a report skips it rather than forcing it.**
+   Resolve never turns a won't-fix or duplicate into "fixed"; Assign Claude
+   skips closed reports and any report Claude already has, so a re-run never
+   posts a second `@claude` comment. The response lists every skip with its
+   reason. Skipped and failed rows stay picked; done rows are unpicked and
+   repainted in place.
+3. **"Assigned to Claude" is read from the outbox.** A queued or delivered
+   `assign_claude` task in `feedback_sync_queue` is the only record the site
+   has; a parked (`error`) task doesn't count. It drives a robot mark on the
+   row and a **Claude** flag filter. With the filter on, select the page and
+   resolve: that is the after-release sweep.
+4. **Selection is a console pattern, not a feedback one** (`.ac-row__pick`,
+   `.ac-rows__head`, `.ac-bulk`; see components.md). Any future list that
+   needs bulk verbs uses it.
+5. **Bulk verbs confirm first.** A native `confirm()` names the count and the
+   outward effect (Discord echoes, one `@claude` run per report), because a
+   mis-tapped bulk button on a phone is costly.
+
+
+## 2026-12-17 — Triage shows when a report's fix has merged; Fix Merged replaces the Bountied tile
+
+**Context.** After a release, the reports it fixed still read as open until
+someone checked each promoted report's issue on GitHub. The site holds no
+GitHub token, so the game's worker now records each promoted, still-active
+report's issue state and the merged PR that fixed it on the `feedback` row
+(isharmud/ishar-mud#2155, `docs/feedback_sync_contract.md`).
+
+**Decision.**
+
+1. **A green "merged" pill on the row links the fix PR**, and the detail page
+   shows the GitHub state, the time of the last check, and the PR. The pill
+   appears only when a fix has merged; an open issue with no fix gets no mark.
+2. **A Merged filter, and a Fix Merged tile in place of Bountied.** The tile
+   counts active reports whose fix has merged: the one number that says there
+   is work to close after a release. Its flow is to tap the tile, select the
+   page, and bulk Resolve. Bountied counted bounties ever awarded, closed
+   reports included, which isn't a triage signal. It stays as a filter chip.
+3. **Linked pills are a component concern.** An `<a class="ac-pill">` keeps
+   its variant color and drops the underline in `admin-console.css`, so
+   templates no longer patch links with `text-decoration-none`. That fixed a
+   green pill rendering blue link text.

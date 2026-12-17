@@ -53,10 +53,10 @@
             <span class="ac-tile__n">{{ counts.in_progress }}</span>
             <span class="ac-tile__label">In Progress</span>
         </a>
-        <a class="ac-tile {% if counts.bountied %}ac-tile--warn{% else %}ac-tile--muted{% endif %}{% if current.flag == 'bountied' %} ac-tile--active{% endif %}"
-           href="{% url 'feedback' %}?flag=bountied">
-            <span class="ac-tile__n">{{ counts.bountied }}</span>
-            <span class="ac-tile__label">Bountied</span>
+        <a class="ac-tile {% if counts.merged %}ac-tile--ok{% else %}ac-tile--muted{% endif %}{% if current.flag == 'merged' %} ac-tile--active{% endif %}"
+           href="{% url 'feedback' %}?flag=merged" title="Active reports whose fix has merged on GitHub">
+            <span class="ac-tile__n">{{ counts.merged }}</span>
+            <span class="ac-tile__label">Fix Merged</span>
         </a>
     </div>
 
@@ -108,9 +108,17 @@
 
     <!-- Reports -->
 {% if reports %}
+    <div id="bulk-msg" class="ac-note d-none" role="status" tabindex="-1"></div>
     <div class="ac-rows">
+        <label class="ac-rows__head">
+            <span class="ac-row__pick"><input type="checkbox" id="pick-all" autocomplete="off"></span>
+            <span id="pick-label">Select page</span>
+        </label>
 {% for report in reports %}
-        <div class="ac-row" id="row-{{ report.pk }}">
+        <div class="ac-row{% if report.is_closed %} ac-row--done{% endif %}" id="row-{{ report.pk }}">
+            <label class="ac-row__pick">
+                <input type="checkbox" class="fb-pick" value="{{ report.pk }}" autocomplete="off" aria-label="Select report #{{ report.pk }}">
+            </label>
             <span class="ac-row__icon" title="{{ report.get_feedback_type_display }}">
                 {% bi report.type_icon label=report.get_feedback_type_display %}
             </span>
@@ -126,6 +134,11 @@
 {% if report.github_issue_url %}
                     <a href="{{ report.github_issue_url }}" target="_blank" rel="noopener" title="GitHub issue">{% bi "github" css="text-info" label="GitHub issue" %}</a>
 {% endif %}
+{% if report.has_merged_fix %}
+                    <a class="ac-pill ac-pill--ok" href="{{ report.github_pr_url }}" target="_blank" rel="noopener"
+                       title="Fix {{ report.github_pr_label }} merged {{ report.github_pr_merged_at|naturaltime }}">{% bi "git" %} merged</a>
+{% endif %}
+                    <span data-role="claude" title="Assigned to Claude"{% if not report.claude_assigned %} hidden{% endif %}>{% bi "robot" css="text-info" label="Assigned to Claude" %}</span>
                 </div>
                 <div class="ac-row__meta">
                     <span class="mono">#{{ report.pk }}</span>
@@ -140,7 +153,7 @@
             <div class="ac-row__side">
                 <span class="ac-pill ac-pill--status ac-pill--{{ report.status_pill }}" data-role="status">{{ report.status_label }}</span>
 {% if report.is_unacknowledged %}
-                <button class="ac-btn ac-btn--ok fb-action" data-id="{{ report.pk }}" data-action="ack" title="Claim this report">Ack</button>
+                <button class="ac-btn ac-btn--ok fb-action" data-id="{{ report.pk }}" data-action="ack" data-role="ack" title="Claim this report">Ack</button>
 {% elif report.acknowledged_by %}
                 <span class="ac-row__meta" title="Acknowledged by {{ report.acknowledged_by }}">✓ {{ report.acknowledged_by }}</span>
 {% endif %}
@@ -148,6 +161,21 @@
             </div>
         </div>
 {% endfor %}
+    </div>
+
+    <div class="ac-bulk" id="bulk-bar" role="region" aria-label="Bulk actions" hidden>
+        <span class="ac-bulk__count" id="bulk-count" aria-live="polite"></span>
+        <input class="ac-field ac-bulk__note" id="bulk-note" autocomplete="off"
+               placeholder="Note{% if is_god %} or Claude instructions{% endif %} (optional)"
+               aria-label="Resolution note{% if is_god %} or Claude instructions{% endif %}">
+        <div class="ac-bulk__actions">
+            <button class="ac-btn ac-btn--ok" type="button" data-bulk="ack">{% bi "check-lg" %} Ack</button>
+{% if is_god %}
+            <button class="ac-btn ac-btn--warn" type="button" data-bulk="assign_claude">{% bi "robot" %} <span class="d-none d-sm-inline">Assign</span> Claude</button>
+{% endif %}
+            <button class="ac-btn ac-btn--accent" type="button" data-bulk="resolve">{% bi "check2-all" %} Resolve</button>
+        </div>
+        <button class="ac-btn ac-bulk__clear" type="button" id="bulk-clear" title="Clear selection" aria-label="Clear selection">{% bi "x-lg" %}</button>
     </div>
 
 {% if is_paginated %}
@@ -172,35 +200,134 @@
 </div>
 
 <script>
-    // Inline acknowledge from the triage list.
-    async function feedbackAction(button) {
-        const id = button.dataset.id
-        const action = button.dataset.action
-        button.disabled = true
-        const resp = await fetch(`/feedback/${id}/${action}/`, {
-            method: "POST",
-            headers: {"X-CSRFToken": "{{ csrf_token }}"},
-        })
-        const data = await resp.json().catch(() => ({ok: false, message: "Error"}))
-        if (data.ok) {
-            const row = document.getElementById(`row-${id}`)
-            const pill = row.querySelector('[data-role="status"]')
-            if (pill && data.status_label) {
-                // Label via textContent (dot is a ::before, so it survives).
-                pill.textContent = data.status_label
-                pill.className = `ac-pill ac-pill--status ac-pill--${data.status_pill || "muted"}`
-            }
+    const CSRF = "{{ csrf_token }}"
+
+    // Repaint a row from an action result. textContent only: data never
+    // becomes markup.
+    function paintRow(id, data) {
+        const row = document.getElementById(`row-${id}`)
+        if (!row) return
+        const pill = row.querySelector('[data-role="status"]')
+        if (pill && data.status_label) {
+            pill.textContent = data.status_label
+            pill.className = `ac-pill ac-pill--status ac-pill--${data.status_pill || "muted"}`
+        }
+        const ack = row.querySelector('[data-role="ack"]')
+        if (ack && data.acknowledged_by) {
             const done = document.createElement("span")
             done.className = "ac-row__meta"
-            done.textContent = `✓ ${data.acknowledged_by || ""}`  // textContent: no HTML injection
-            button.replaceWith(done)
-        } else {
-            button.disabled = false
-            alert(data.message || "The action failed.")
+            done.textContent = `✓ ${data.acknowledged_by}`
+            ack.replaceWith(done)
         }
+        if (data.claude_assigned) row.querySelector('[data-role="claude"]').hidden = false
+        row.classList.toggle("ac-row--done", data.state === "closed")
     }
-    document.querySelectorAll(".fb-action").forEach((el) => {
-        el.addEventListener("click", () => feedbackAction(el))
+
+    async function post(url, body) {
+        const resp = await fetch(url, {
+            method: "POST",
+            headers: {"X-CSRFToken": CSRF},
+            body,
+        })
+        return resp.json().catch(() => ({ok: false, message: "Server error."}))
+    }
+
+    document.querySelectorAll(".fb-action").forEach((button) => {
+        button.addEventListener("click", async () => {
+            button.disabled = true
+            const data = await post(`/feedback/${button.dataset.id}/${button.dataset.action}/`)
+            if (data.ok) {
+                paintRow(button.dataset.id, data)
+            } else {
+                button.disabled = false
+                alert(data.message || "The action failed.")
+            }
+        })
     })
+
+{% if reports %}
+    // ---- Bulk selection ----------------------------------------------------
+    const picks = [...document.querySelectorAll(".fb-pick")]
+    const pickAll = document.getElementById("pick-all")
+    const pickLabel = document.getElementById("pick-label")
+    const bar = document.getElementById("bulk-bar")
+    const count = document.getElementById("bulk-count")
+    const note = document.getElementById("bulk-note")
+    const msg = document.getElementById("bulk-msg")
+    const CONFIRM = {
+        ack: (n) => `Acknowledge ${n} report${n === 1 ? "" : "s"}?`,
+        assign_claude: (n) => `Assign ${n} report${n === 1 ? "" : "s"} to Claude? Each gets its own @claude run on GitHub.`,
+        resolve: (n) => `Mark ${n} report${n === 1 ? "" : "s"} resolved? Each echoes to its Discord thread and GitHub issue.`,
+    }
+
+    function selected() {
+        return picks.filter((p) => p.checked).map((p) => p.value)
+    }
+
+    function syncPicks() {
+        const n = selected().length
+        pickAll.checked = n > 0 && n === picks.length
+        pickAll.indeterminate = n > 0 && n < picks.length
+        pickLabel.textContent = n ? `${n} of ${picks.length} selected` : "Select page"
+        count.textContent = `${n} selected`
+        bar.hidden = n === 0
+    }
+
+    function showResult(data) {
+        msg.replaceChildren()
+        const text = document.createElement("span")
+        text.textContent = data.message || (data.ok ? "Done." : "Failed.")
+        msg.append(text)
+        const misses = (data.results || []).filter((r) => r.outcome !== "done")
+        if (misses.length) {
+            const list = document.createElement("ul")
+            list.className = "ac-note__list"
+            misses.forEach((r) => {
+                const item = document.createElement("li")
+                item.textContent = `#${r.id}: ${r.message}`
+                list.append(item)
+            })
+            text.append(list)
+        }
+        const failed = misses.some((r) => r.outcome === "failed") || !data.results
+        msg.className = `ac-note ${failed ? "ac-note--danger" : misses.length ? "ac-note--warn" : "ac-note--ok"}`
+        msg.focus({preventScroll: true})
+        msg.scrollIntoView({block: "nearest"})
+    }
+
+    async function runBulk(button) {
+        const ids = selected()
+        if (!ids.length || !confirm(CONFIRM[button.dataset.bulk](ids.length))) return
+        const body = new URLSearchParams()
+        ids.forEach((id) => body.append("ids", id))
+        body.append("note", note.value)
+        bar.querySelectorAll("button").forEach((b) => { b.disabled = true })
+        const data = await post(`/feedback/bulk/${button.dataset.bulk}/`, body)
+        bar.querySelectorAll("button").forEach((b) => { b.disabled = false })
+        // Rows that took the action are deselected; skips and failures stay
+        // picked so they can be dealt with next.
+        ;(data.results || []).forEach((r) => {
+            if (r.outcome !== "done") return
+            paintRow(r.id, r)
+            const pick = picks.find((p) => p.value === String(r.id))
+            if (pick) pick.checked = false
+        })
+        if (data.results && data.results.every((r) => r.outcome === "done")) note.value = ""
+        syncPicks()
+        showResult(data)
+    }
+
+    picks.forEach((p) => p.addEventListener("change", syncPicks))
+    pickAll.addEventListener("change", () => {
+        picks.forEach((p) => { p.checked = pickAll.checked })
+        syncPicks()
+    })
+    document.getElementById("bulk-clear").addEventListener("click", () => {
+        picks.forEach((p) => { p.checked = false })
+        syncPicks()
+    })
+    bar.querySelectorAll("[data-bulk]").forEach((b) => b.addEventListener("click", () => runBulk(b)))
+    syncPicks()
+{% endif %}
 </script>
 {% endblock content %}

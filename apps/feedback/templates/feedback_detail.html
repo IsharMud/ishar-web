@@ -37,7 +37,10 @@
             <span class="ac-pill ac-pill--warn" title="Bounty awarded by {{ report.bountied_by }}">{% bi "coin" %} bounty</span>
 {% endif %}
 {% if report.github_issue_url %}
-            <a class="ac-pill ac-pill--info text-decoration-none" href="{{ report.github_issue_url }}" target="_blank" rel="noopener">{% bi "github" %} issue</a>
+            <a class="ac-pill ac-pill--info" href="{{ report.github_issue_url }}" target="_blank" rel="noopener">{% bi "github" %} issue</a>
+{% endif %}
+{% if report.has_merged_fix %}
+            <a class="ac-pill ac-pill--ok" href="{{ report.github_pr_url }}" target="_blank" rel="noopener" title="Merged {{ report.github_pr_merged_at }}">{% bi "git" %} fix merged</a>
 {% endif %}
         </div>
     </header>
@@ -97,6 +100,14 @@
 {% endif %}
 {% if report.resolution_note %}
                     <dt>Note</dt><dd>{{ report.resolution_note }}</dd>
+{% endif %}
+{% if report.github_issue_url %}
+                    <dt>GitHub</dt>
+                    <dd>{% if report.github_state %}{{ report.get_github_state_display }}{% if report.github_checked_at %} <span class="text-secondary" title="{{ report.github_checked_at }}">· checked {{ report.github_checked_at|naturaltime }}</span>{% endif %}{% else %}<span class="text-secondary">not checked yet</span>{% endif %}</dd>
+{% endif %}
+{% if report.has_merged_fix %}
+                    <dt>Fix</dt>
+                    <dd><a href="{{ report.github_pr_url }}" target="_blank" rel="noopener">{{ report.github_pr_label }}</a> <span class="text-secondary" title="{{ report.github_pr_merged_at }}">merged {{ report.github_pr_merged_at|naturaltime }}</span></dd>
 {% endif %}
 {% if report.duplicate_of_id %}
                     <dt>Duplicate of</dt><dd><a href="{% url 'feedback_detail' report.duplicate_of_id %}">#{{ report.duplicate_of_id }}</a></dd>

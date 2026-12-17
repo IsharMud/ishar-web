@@ -23,6 +23,33 @@ log = logging.getLogger(__name__)
 GOD_ONLY_ACTIONS = frozenset({"assign_claude"})
 
 
+def god_gate(request, action):
+    """
+    A JSON 403 for a Gods-only verb (mirrors the `reports claude` level gate),
+    else None. The surface is already Eternal-gated, so the 404 convention
+    doesn't apply: an Eternal knows the button exists.
+    """
+    if action in GOD_ONLY_ACTIONS and not request.user.is_god():
+        return JsonResponse(
+            {"ok": False, "message": "Only Gods may assign feedback to Claude."},
+            status=403,
+        )
+    return None
+
+
+def report_state(feedback) -> dict:
+    """The row fields the dashboard's JS repaints after an action."""
+    return {
+        "state": feedback.state,
+        "status_label": feedback.status_label,
+        "status_css": feedback.status_css,
+        "status_pill": feedback.status_pill,
+        "acknowledged_by": feedback.acknowledged_by,
+        "bountied": feedback.bountied,
+        "github_issue_url": feedback.github_issue_url,
+    }
+
+
 def _run(action, feedback, actor, data):
     """Route a verb to its service call. Raises ValidationError on bad input."""
     if action == "ack":
@@ -59,13 +86,8 @@ class FeedbackActionView(EternalRequiredMixin, NeverCacheMixin, View):
         action = kwargs.get("action")
         feedback = get_object_or_404(Feedback, pk=kwargs.get("pk"))
 
-        # Gods-only verbs (mirrors the `reports claude` level gate). The whole
-        # surface is already Eternal-gated, so a clear JSON 403 is right here.
-        if action in GOD_ONLY_ACTIONS and not request.user.is_god():
-            return JsonResponse(
-                {"ok": False, "message": "Only Gods may assign feedback to Claude."},
-                status=403,
-            )
+        if denied := god_gate(request, action):
+            return denied
 
         actor = services.staff_name(request.user)
 
@@ -94,14 +116,4 @@ class FeedbackActionView(EternalRequiredMixin, NeverCacheMixin, View):
             )
 
         feedback.refresh_from_db()
-        return JsonResponse({
-            "ok": True,
-            "message": message,
-            "state": feedback.state,
-            "status_label": feedback.status_label,
-            "status_css": feedback.status_css,
-            "status_pill": feedback.status_pill,
-            "acknowledged_by": feedback.acknowledged_by,
-            "bountied": feedback.bountied,
-            "github_issue_url": feedback.github_issue_url,
-        })
+        return JsonResponse({"ok": True, "message": message, **report_state(feedback)})

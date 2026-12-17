@@ -6,7 +6,7 @@ from django.views.generic.list import ListView
 
 from apps.core.views.mixins import EternalRequiredMixin, NeverCacheMixin
 
-from ..models import Feedback, FeedbackState, FeedbackType
+from ..models import Feedback, FeedbackState, FeedbackType, claude_assigned
 
 
 # Which report subsets the "show" filter exposes, and how each scopes the query.
@@ -24,6 +24,8 @@ FLAG_FILTERS = {
     "bountied": Q(bountied=True),
     "private": Q(is_private=True),
     "promoted": Q(github_issue_url__isnull=False),
+    "claude": Q(claude_assigned()),
+    "merged": Q(github_pr_merged_at__isnull=False),
 }
 
 SORTS = {
@@ -44,7 +46,10 @@ class FeedbackDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
 
     def get_queryset(self):
         params = self.request.GET
-        qs = Feedback.objects.all().annotate(num_comments=Count("comment"))
+        qs = Feedback.objects.annotate(
+            num_comments=Count("comment"),
+            claude_assigned=claude_assigned(),
+        )
 
         show = params.get("show", "active")
         qs = qs.filter(SHOW_FILTERS.get(show, SHOW_FILTERS["active"]))
@@ -77,7 +82,7 @@ class FeedbackDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
             active=Count("pk", filter=SHOW_FILTERS["active"]),
             unacked=Count("pk", filter=FLAG_FILTERS["unacked"]),
             in_progress=Count("pk", filter=SHOW_FILTERS["in_progress"]),
-            bountied=Count("pk", filter=FLAG_FILTERS["bountied"]),
+            merged=Count("pk", filter=SHOW_FILTERS["active"] & FLAG_FILTERS["merged"]),
         )
         context.update({
             "feedback_types": FeedbackType.choices,
@@ -94,5 +99,6 @@ class FeedbackDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
                 "q": self.request.GET.get("q", ""),
             },
             "counts": counts,
+            "is_god": self.request.user.is_god(),
         })
         return context

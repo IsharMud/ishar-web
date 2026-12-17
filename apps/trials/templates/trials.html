@@ -23,7 +23,7 @@
         </div>
 {% if application %}
         <div class="ac-hero__status">
-            <a class="ac-pill ac-pill--status ac-pill--{{ application.status_pill }} text-decoration-none"
+            <a class="ac-pill ac-pill--status ac-pill--{{ application.status_pill }}"
                href="{% url 'trial_application' %}">{{ application.status_label }}</a>
         </div>
 {% endif %}
