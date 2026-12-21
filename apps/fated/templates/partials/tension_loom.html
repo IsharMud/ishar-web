@@ -1,4 +1,4 @@
-{% load ishar %}
+{% load humanize ishar %}
 {% comment %}
 The account's loom: season standing (woven / loose / best, lifetime best) and
 the bound threads with rarity and burden. Context: standing, loom, owner
@@ -17,11 +17,11 @@ the bound threads with rarity and burden. Context: standing, loom, owner
         </p>
         <div class="ac-tiles">
             <span class="ac-tile {% if standing.woven %}ac-tile--ok{% else %}ac-tile--muted{% endif %}" title="Essence woven in by ascension this season">
-                <span class="ac-tile__n">{{ standing.woven }}</span>
+                <span class="ac-tile__n">{{ standing.woven|intcomma }}</span>
                 <span class="ac-tile__label">Woven</span>
             </span>
             <span class="ac-tile {% if standing.loose %}ac-tile--info{% else %}ac-tile--muted{% endif %}" title="This climb's high-water, paid at season's end">
-                <span class="ac-tile__n">{{ standing.loose }}</span>
+                <span class="ac-tile__n">{{ standing.loose|intcomma }}</span>
                 <span class="ac-tile__label">Loose</span>
             </span>
             <span class="ac-tile {% if standing.best %}ac-tile--accent{% else %}ac-tile--muted{% endif %}" title="Best net Tension at which a climb was completed this season">

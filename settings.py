@@ -237,7 +237,10 @@ LOGOUT_URL = "/logout/"
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
-USE_THOUSAND_SEPARATOR = True
+# Off so a bare {{ int }} stays machine-readable in attributes, URLs and
+#   inline JS; display grouping is opt-in with |intcomma
+#   (docs/design/decisions.md, 2026-12-21).
+USE_THOUSAND_SEPARATOR = False
 USE_TZ = True
 
 # Static.

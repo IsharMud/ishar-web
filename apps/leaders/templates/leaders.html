@@ -94,9 +94,9 @@
                         <span class="ac-table__sub" title="Most remorts reached">best {{ leader.best_remorts }}</span>{% endif %}
                     </td>
                     <td class="ac-table__num" data-key="{{ leader.statistics.total_renown }}">{{ leader.statistics.total_renown|intcomma }}</td>
-                    <td class="ac-table__num" data-key="{{ leader.statistics.total_challenges }}">{{ leader.statistics.total_challenges }}</td>
-                    <td class="ac-table__num" data-key="{{ leader.statistics.total_quests }}">{{ leader.statistics.total_quests }}</td>
-                    <td class="ac-table__num" data-key="{{ leader.display_deaths }}">{{ leader.display_deaths }}</td>
+                    <td class="ac-table__num" data-key="{{ leader.statistics.total_challenges }}">{{ leader.statistics.total_challenges|intcomma }}</td>
+                    <td class="ac-table__num" data-key="{{ leader.statistics.total_quests }}">{{ leader.statistics.total_quests|intcomma }}</td>
+                    <td class="ac-table__num" data-key="{{ leader.display_deaths }}">{{ leader.display_deaths|intcomma }}</td>
                 </tr>
 {% endfor %}
             </tbody>

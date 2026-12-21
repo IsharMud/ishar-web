@@ -25,8 +25,8 @@
             </p>
         </div>
         <div class="ac-hero__status d-flex flex-wrap gap-1 justify-content-end">
-            <span class="ac-pill ac-pill--accent" title="{{ request.user.current_essence }} essence">
-                {% bi "gem" %} {{ request.user.current_essence }} essence
+            <span class="ac-pill ac-pill--accent" title="{{ request.user.current_essence|intcomma }} essence">
+                {% bi "gem" %} {{ request.user.current_essence|intcomma }} essence
             </span>
 {% if request.user.max_tension %}
             <span class="ac-pill ac-pill--accent" title="Lifetime best net Tension at which a climb was completed">
@@ -182,7 +182,7 @@
                     <span class="ac-link__note d-block">Every trophy, and which you hold</span>
                 </span>
 {% if request.user.achievement_points %}
-                <span class="ac-link__side ac-pill ac-pill--accent" title="Achievement points">{{ request.user.achievement_points }} pts</span>
+                <span class="ac-link__side ac-pill ac-pill--accent" title="Achievement points">{{ request.user.achievement_points|intcomma }} pts</span>
 {% endif %}
             </a>
             <a class="ac-link" href="{% url 'challenges' %}#challenges" title="Challenges">
@@ -239,16 +239,16 @@
                         <span title="Remorts">{% bi "arrow-repeat" %} {{ player.remorts }}</span>
             {% endif %}
             {% if player.statistics.total_renown > 0 %}
-                        <span title="Total renown">{% bi "star" %} {{ player.statistics.total_renown }}</span>
+                        <span title="Total renown">{% bi "star" %} {{ player.statistics.total_renown|intcomma }}</span>
             {% endif %}
             {% if player.statistics.total_quests > 0 %}
-                        <span title="Total quests">{% bi "signpost" %} {{ player.statistics.total_quests }}</span>
+                        <span title="Total quests">{% bi "signpost" %} {{ player.statistics.total_quests|intcomma }}</span>
             {% endif %}
             {% if player.statistics.total_challenges > 0 %}
-                        <span title="Total challenges">{% bi "award" %} {{ player.statistics.total_challenges }}</span>
+                        <span title="Total challenges">{% bi "award" %} {{ player.statistics.total_challenges|intcomma }}</span>
             {% endif %}
             {% if player.display_deaths > 0 %}
-                        <span title="Total deaths">{% bi "heartbreak" %} {{ player.display_deaths }}</span>
+                        <span title="Total deaths">{% bi "heartbreak" %} {{ player.display_deaths|intcomma }}</span>
             {% endif %}
         {% else %}
                         <span>{{ player.name|title }} {{ player.get_player_phrase }} a {{ player.player_type }} character.</span>
@@ -289,7 +289,7 @@
                 </p>
                 <div class="ac-tiles">
                     <span class="ac-tile ac-tile--accent">
-                        <span class="ac-tile__n">{{ request.user.current_essence }}</span>
+                        <span class="ac-tile__n">{{ request.user.current_essence|intcomma }}</span>
                         <span class="ac-tile__label">Current</span>
                     </span>
                     <span class="ac-tile {% if request.user.seasonal_earned %}ac-tile--ok{% else %}ac-tile--muted{% endif %}">

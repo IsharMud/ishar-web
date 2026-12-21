@@ -34,7 +34,7 @@
     <!-- Pulse -->
     <div class="ac-tiles">
         <div class="ac-tile {% if active_accounts %}ac-tile--ok{% else %}ac-tile--muted{% endif %}">
-            <span class="ac-tile__n">{{ active_accounts|length }}<small class="text-secondary fs-6">/{{ total_accounts }}</small></span>
+            <span class="ac-tile__n">{{ active_accounts|length }}<small class="text-secondary fs-6">/{{ total_accounts|intcomma }}</small></span>
             <span class="ac-tile__label">Accounts this week</span>
         </div>
         <div class="ac-tile {% if active_player_count %}ac-tile--info{% else %}ac-tile--muted{% endif %}">
@@ -54,7 +54,7 @@
             <span class="ac-tile__label">Accounts this season</span>
         </div>
         <div class="ac-tile {% if season.total_remorts %}ac-tile--info{% else %}ac-tile--muted{% endif %}">
-            <span class="ac-tile__n">{{ season.total_remorts }}</span>
+            <span class="ac-tile__n">{{ season.total_remorts|intcomma }}</span>
             <span class="ac-tile__label">Remorts this season</span>
         </div>
     </div>
