@@ -3032,3 +3032,47 @@ report's issue state and the merged PR that fixed it on the `feedback` row
    its variant color and drops the underline in `admin-console.css`, so
    templates no longer patch links with `text-decoration-none`. That fixed a
    green pill rendering blue link text.
+
+## 2026-12-21 — Numbers render raw; display grouping is opt-in with `|intcomma`
+
+**Context.** `USE_THOUSAND_SEPARATOR = True` made Django group every integer a
+template printed, so a value of 1000 or more rendered as `1,000` in places a
+machine reads back. The log viewer's line-count `<option value>`s posted
+`1,000`, which `int()` rejected, so every choice over 500 fell back to 500.
+The leaderboard's sort keys (`data-key`) became `NaN` under `Number()`, so
+renown stopped sorting once any player passed 1,000. Primary keys and task ids
+in `value=`, `data-id=` and `data-cancel-task=` attributes (feedback triage
+and bulk actions, the patch-note console, survey options, the season, track
+and events queues), `?page=` links, and the inline
+`const REPORT_ID = {{ report.pk }}` on the feedback detail page were each one
+id away from breaking. That last one becomes a JavaScript syntax error that
+kills every button on the page.
+
+**Decision.**
+
+1. **`USE_THOUSAND_SEPARATOR = False`** in `settings.py` and
+   `settings.example.py`. A bare `{{ n }}` renders as `1000`.
+2. **Display grouping is explicit**: `{% load humanize %}` and `|intcomma`,
+   which groups whatever the setting says. Use it on any displayed quantity
+   with no game-imposed cap: money, renown, essence, experience, achievement
+   points, deaths, play time, lifetime quest and challenge totals, account
+   counts, sums across a season. Leave capped domains plain: level, remorts,
+   Tension, stats, pages, short staff-queue counts. Leave identifiers plain
+   too, even when they are displayed: a vnum or a report number is a name,
+   not a quantity, and reads wrong as `1,204`.
+3. **No `|unlocalize`.** It is redundant now, and the existing uses in
+   `trial_apply.html` were removed with the `l10n` load.
+4. **Numbers formatted in Python stay formatted in Python.** The profile's
+   standing bars already build their display strings with `f"{n:,}"`; that
+   is fine for strings that are only displayed.
+
+**Why.** The failure modes are lopsided. With grouping on by default, a missed
+spot is a broken action or a dead script, and it appears only once data
+crosses 999, long after the template shipped. With grouping opt-in, a missed
+spot is a number without commas. Keeping the setting and adding `|unlocalize`
+to every machine attribute would leave the trap armed for every future
+template, and nothing would catch the next omission.
+
+**Notes.** Django admin (Jazzmin) list and read-only displays follow the
+setting, so admin numbers no longer group. That is acceptable for a staff
+surface, and it removes the commas admin had been putting in ids.

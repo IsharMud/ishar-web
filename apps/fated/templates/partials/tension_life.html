@@ -1,4 +1,4 @@
-{% load ishar %}
+{% load humanize ishar %}
 {% comment %}
 This life's Tension for a Fated character: the `score` line and the knots.
 Context: life (apps.fated.tension.Life), between_lives, player.
@@ -28,7 +28,7 @@ Context: life (apps.fated.tension.Life), between_lives, player.
                 <span class="ac-tile__label">Remorts</span>
             </span>
             <span class="ac-tile ac-tile--muted" title="Woven essence this climb banks on ascension at Tension {{ life.tension }}">
-                <span class="ac-tile__n">{{ life.bank }}</span>
+                <span class="ac-tile__n">{{ life.bank|intcomma }}</span>
                 <span class="ac-tile__label">Banks on ascension</span>
             </span>
         </div>

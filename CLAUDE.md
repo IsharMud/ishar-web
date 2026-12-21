@@ -140,6 +140,10 @@ else.
 - **Motion is optional:** wrap every transition/animation in
   `@media (prefers-reduced-motion: reduce)`. No motion is load-bearing.
 - **Mobile-first.** Every admin tool must be usable at a phone width.
+- **Numbers render raw.** `USE_THOUSAND_SEPARATOR` is off, so `{{ n }}` is
+  safe in `value=`, `data-*`, URLs and inline JS. Group a *displayed*
+  uncapped quantity (money, renown, essence, deaths, totals) with
+  `{% load humanize %}` + `|intcomma`; never in an attribute a machine reads.
 
 ### `static/` is gitignored
 

@@ -27,7 +27,7 @@
 {% if viewer %}
         <div class="ac-hero__status">
             <span class="ac-pill ac-pill--accent" title="Achievement points on this account">
-                {{ viewer.achievement_points|default:0 }} pts
+                {{ viewer.achievement_points|default:0|intcomma }} pts
             </span>
         </div>
 {% endif %}
@@ -44,7 +44,7 @@
             <span class="ac-tile__label">In view</span>
         </span>
         <span class="ac-tile {% if points_total %}ac-tile--accent{% else %}ac-tile--muted{% endif %}">
-            <span class="ac-tile__n">{{ points_total }}</span>
+            <span class="ac-tile__n">{{ points_total|intcomma }}</span>
             <span class="ac-tile__label">Points earned</span>
         </span>
     </div>
