@@ -46,6 +46,11 @@ _LEVEL_SCAN = re.compile(
     r"^[\[\s]*([A-Za-z]+)\b|\b([A-Za-z]+)\]", re.ASCII
 )
 
+# Tags a source always offers as a filter chip, even at zero, so "none in this
+# window" reads at a glance. The game logs every player death as `DEATH: …`
+# (combat.c death_log, corpse.c perm-death) through notify_level → whine.
+PINNED_TAGS = {"runlog": ("DEATH",)}
+
 # A leading tag: `[label]` or `Label:` / `SYSERR:` at message start.
 _TAG_BRACKET = re.compile(r"^\[([A-Za-z][\w.\-]{0,31})\]")
 _TAG_COLON = re.compile(r"^([A-Za-z][\w.\-]{0,31}):(?:\s|$)")
@@ -100,7 +105,8 @@ def parse_log(text, source=""):
 
     Returns a dict: ``{entries, levels, tags, timeframe, count}`` where each
     entry is ``{i, ts, level, tag, text}`` (``text`` is the full original line,
-    kept verbatim for search and copy)."""
+    kept verbatim for search and copy). ``tags`` lists the source's pinned tags
+    first (``pinned: True``, count may be 0), then the rest by frequency."""
     entries = []
     level_counts = {lvl: 0 for lvl in LEVELS}
     tag_counts = {}
@@ -142,9 +148,14 @@ def parse_log(text, source=""):
             {"i": i, "ts": display_ts, "level": level, "tag": tag, "text": line}
         )
 
+    pinned = PINNED_TAGS.get(source, ())
     tags = [
+        {"name": name, "count": tag_counts.get(name, 0), "pinned": True}
+        for name in pinned
+    ] + [
         {"name": name, "count": tag_counts[name]}
         for name in sorted(tag_counts, key=lambda n: (-tag_counts[n], n.lower()))
+        if name not in pinned
     ]
     return {
         "entries": entries,

@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% load static %}
+{% load ishar l10n static %}
 {% block meta_title %}{{ WEBSITE_TITLE }} Log Viewer{% endblock meta_title %}
 {% block meta_description %}Staff log viewer for {{ WEBSITE_TITLE }}.{% endblock meta_description %}
 {% block meta_url %}{% url 'logs' %}#logs{% endblock meta_url %}
@@ -104,7 +104,8 @@
         </div>
         <p class="ac-panel__hint" id="sourceHint">
             <strong>runlog</strong> is the game's primary log file · <strong>stderr</strong> is the game container's
-            Rust/panic output · <strong>Daphne / web</strong> is this site's server log.
+            Rust/panic output · <strong>Daphne / web</strong> is this site's server log. On the runlog,
+            <strong>Deaths</strong> searches the whole file — every death since that color last booted.
         </p>
 
         <!-- Color (per-color sources only) -->
@@ -127,12 +128,22 @@
             </div>
         </div>
 
+        <div id="scopeRow" class="ac-subrow">
+            <span class="ac-label">Show</span>
+            <div class="ac-seg ac-seg--wrap" role="radiogroup" aria-label="Runlog scope" id="scopeSeg">
+                <input class="btn-check" type="radio" name="scope" id="scope-tail" value="" autocomplete="off" checked>
+                <label class="ac-seg__item" for="scope-tail">{% bi "list-ul" %} Recent lines</label>
+                <input class="btn-check" type="radio" name="scope" id="scope-deaths" value="deaths" autocomplete="off">
+                <label class="ac-seg__item" for="scope-deaths" title="Every death since this color last booted">{% bi "heartbreak" %} Deaths</label>
+            </div>
+        </div>
+
         <!-- Size + refresh -->
         <div class="ac-subrow">
             <span class="ac-label">Lines</span>
             <select class="ac-field ac-field--inline" id="linesSel" aria-label="Number of lines">
     {% for n in log_line_choices %}
-                <option value="{{ n }}"{% if n == log_default_lines %} selected{% endif %}>{{ n }}</option>
+                <option value="{{ n|unlocalize }}"{% if n == log_default_lines %} selected{% endif %}>{{ n }}</option>
     {% endfor %}
             </select>
             <button type="button" class="ac-btn ac-btn--info" id="refreshBtn">
@@ -197,6 +208,7 @@
     const agentDiag = document.getElementById("agentDiag");
     const agentDiagText = document.getElementById("agentDiagText");
     const colorRow = document.getElementById("colorRow");
+    const scopeRow = document.getElementById("scopeRow");
     const linesSel = document.getElementById("linesSel");
     const refreshBtn = document.getElementById("refreshBtn");
     const autoRefresh = document.getElementById("autoRefresh");
@@ -235,6 +247,11 @@
     function currentColor() {
         const el = document.querySelector('input[name="color"]:checked');
         return el ? el.value : "live";
+    }
+    function currentScope() {
+        if (currentSource() !== "runlog") { return ""; }
+        const el = document.querySelector('input[name="scope"]:checked');
+        return el ? el.value : "";
     }
     function currentLogEnv() {
         const el = document.querySelector('input[name="logenv"]:checked');
@@ -344,22 +361,28 @@
         tagFilter.textContent = "";
         if (!tags || !tags.length) { tagFilter.hidden = true; activeTag = null; return; }
         tagFilter.hidden = false;
-        // "all" reset chip.
+        if (!tags.some(function (t) { return t.name === activeTag; })) { activeTag = null; }
         const all = document.createElement("button");
         all.type = "button";
         all.className = "ac-chip" + (activeTag === null ? " ac-chip--active" : "");
         all.textContent = "all tags";
         all.addEventListener("click", function () { activeTag = null; buildTagChips(tags); applyFilter(); });
         tagFilter.appendChild(all);
-        tags.slice(0, 40).forEach(function (t) {
+        // Pinned tags (DEATH on the runlog) always render, ahead of the cap;
+        // at zero they stay visible but inert, reading "none in this window".
+        const pinned = tags.filter(function (t) { return t.pinned; });
+        const rest = tags.filter(function (t) { return !t.pinned; }).slice(0, 40);
+        pinned.concat(rest).forEach(function (t) {
             const chip = document.createElement("button");
             chip.type = "button";
-            chip.className = "ac-chip" + (activeTag === t.name ? " ac-chip--active" : "");
+            chip.className = "ac-chip" + (t.pinned ? " ac-chip--danger" : "") +
+                (activeTag === t.name ? " ac-chip--active" : "");
             chip.textContent = t.name + " ";
             const n = document.createElement("span");
             n.className = "ac-chip__n";
             n.textContent = t.count;
             chip.appendChild(n);
+            chip.disabled = !t.count && activeTag !== t.name;
             chip.addEventListener("click", function () {
                 activeTag = (activeTag === t.name) ? null : t.name;
                 buildTagChips(tags);
@@ -389,7 +412,9 @@
         const total = entries.length;
         if (!total) {
             logEmpty.hidden = false;
-            logEmptyText.textContent = "No log lines returned.";
+            logEmptyText.textContent = lastFrame.deaths
+                ? "No deaths since this color last booted."
+                : "No log lines returned.";
         } else if (!shown) {
             logEmpty.hidden = false;
             logEmptyText.textContent = "No lines match the current filters.";
@@ -402,11 +427,12 @@
         bodyEl.scrollTop = bodyEl.scrollHeight;
     }
 
-    let lastFrame = { start: null, end: null, truncated: false };
+    let lastFrame = { start: null, end: null, truncated: false, deaths: false };
     function updateMeta(shown, total) {
         const parts = [];
-        if (shown === total) { parts.push(total + " lines"); }
-        else { parts.push(shown + " / " + total + " lines"); }
+        const unit = lastFrame.deaths ? (total === 1 ? " death" : " deaths") : " lines";
+        if (shown === total) { parts.push(total + unit); }
+        else { parts.push(shown + " / " + total + unit); }
         if (lastFrame.start && lastFrame.end) {
             parts.push(lastFrame.start + " → " + lastFrame.end);
         }
@@ -430,6 +456,7 @@
             source: source,
             color: currentColor(),
             lines: linesSel.value,
+            filter: currentScope(),
         }).then(function (r) {
             inFlight = false;
             refreshBtn.disabled = false;
@@ -450,10 +477,12 @@
                 start: d.timeframe ? d.timeframe.start : null,
                 end: d.timeframe ? d.timeframe.end : null,
                 truncated: !!d.truncated,
+                deaths: d.filter === "deaths",
             };
             let title = SOURCE_LABEL[source] || source;
             if (d.color) { title += " · " + d.color; }
             if (source !== "web" && d.color && d.color === d.live_color) { title += " (LIVE)"; }
+            if (lastFrame.deaths) { title += " · deaths"; }
             outTitle.textContent = title;
             setNote(d.note || "");
             buildLevelChips(d.levels || {});
@@ -470,6 +499,7 @@
     // ---- source/color interplay -----------------------------------------
     function syncColorVisibility() {
         colorRow.hidden = currentSource() === "web";
+        scopeRow.hidden = currentSource() !== "runlog";
     }
 
     document.querySelectorAll('input[name="source"]').forEach(function (el) {
@@ -478,7 +508,7 @@
     document.querySelectorAll('input[name="logenv"]').forEach(function (el) {
         el.addEventListener("change", function () { loadStatus(); fetchLogs(); });
     });
-    document.querySelectorAll('input[name="color"]').forEach(function (el) {
+    document.querySelectorAll('input[name="color"], input[name="scope"]').forEach(function (el) {
         el.addEventListener("change", fetchLogs);
     });
     linesSel.addEventListener("change", fetchLogs);
