@@ -104,22 +104,22 @@ def log_status(env, target=None):
     return _call(_with_target({"action": "log-status", "env": env}, target))
 
 
-def fetch_log(actor, env, source, color="live", lines=500, timeout=25, target=None):
+def fetch_log(actor, env, source, color="live", lines=500, log_filter=None,
+              timeout=25, target=None):
     """Return a byte-capped tail of one log source. `source` is runlog|stderr|web;
-    `color` is live|blue|green (ignored for web). The agent re-validates all of
-    it. A slightly longer timeout than deploy calls: reading an idle color's
-    runlog spins up a throwaway container host-side."""
-    return _call(
-        _with_target(
-            {
-                "action": "log-tail",
-                "actor": actor,
-                "env": env,
-                "source": source,
-                "color": color,
-                "lines": int(lines),
-            },
-            target,
-        ),
-        timeout=timeout,
-    )
+    `color` is live|blue|green (ignored for web); `log_filter` names an agent-side
+    runlog search (e.g. `deaths`) that returns the last `lines` matches across the
+    whole runlog instead of a tail. The agent re-validates all of it. A slightly
+    longer timeout than deploy calls: reading an idle color's runlog spins up a
+    throwaway container host-side."""
+    req = {
+        "action": "log-tail",
+        "actor": actor,
+        "env": env,
+        "source": source,
+        "color": color,
+        "lines": int(lines),
+    }
+    if log_filter:
+        req["filter"] = log_filter
+    return _call(_with_target(req, target), timeout=timeout)

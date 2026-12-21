@@ -965,6 +965,12 @@ The `/portal/logs/` page (Eternal+). Reuses the console language; adds:
   always renders first, danger-tinted, outside the 40-chip cap; at a zero count
   it's a disabled chip (**`.ac-chip:disabled`** — dimmed, inert), so "no deaths
   in this window" is visible rather than absent.
+- **Runlog scope** — a `Show` `.ac-subrow` (runlog only): *Recent lines* tails
+  the file; *Deaths* asks the agent for its named `deaths` search, the last N
+  `DEATH:` lines across the whole runlog (since that color last booted). Names
+  map to agent-owned patterns (`LOG_FILTERS` on both sides); the web never
+  sends a pattern. A reply without the echoed `filter` means an outdated agent
+  and is refused with a restart hint rather than shown as a search result.
 - Guard: **`.ac-empty[hidden]`, `.ac-filter[hidden]` { display: none; }** — both
   set `display`, so a plain `el.hidden = true` wouldn't hide them (same gotcha
   as `.hud-btn`); the viewer toggles both from JS.

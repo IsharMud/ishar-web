@@ -24,6 +24,8 @@ from ..utils.log_parse import LEVELS, parse_log
 LINE_CHOICES = (200, 500, 1000, 2000, 5000)
 DEFAULT_LINES = 500
 COLORS = ("live", "blue", "green")
+# Agent-side runlog searches (the agent's LOG_FILTERS), offered as a runlog scope.
+LOG_FILTERS = ("deaths",)
 
 # The host agent is a long-lived process that a deploy does NOT restart (it can't
 # deploy itself — see scripts/deploy-agent.py and the systemd unit). So a checkout
@@ -34,6 +36,13 @@ _OUTDATED_AGENT_HINT = (
     "The host log agent doesn't recognize the log actions — it's running an "
     "outdated deploy-agent.py. On the host, update the checkout and restart it: "
     "sudo systemctl restart ishar-deploy-agent"
+)
+
+
+_OUTDATED_FILTER_HINT = (
+    "The host log agent ignored the search — it's running a deploy-agent.py "
+    "from before runlog searches. On the host, update the checkout and restart "
+    "it: sudo systemctl restart ishar-deploy-agent"
 )
 
 
@@ -115,6 +124,9 @@ class LogFetchView(EternalRequiredMixin, NeverCacheMixin, View):
             return JsonResponse({"message": "Unknown log source."}, status=400)
         if color not in COLORS:
             return JsonResponse({"message": "Unknown color."}, status=400)
+        log_filter = request.POST.get("filter") or None
+        if log_filter is not None and (log_filter not in LOG_FILTERS or source != "runlog"):
+            return JsonResponse({"message": "Unknown search."}, status=400)
 
         try:
             lines = int(request.POST.get("lines", DEFAULT_LINES))
@@ -131,6 +143,7 @@ class LogFetchView(EternalRequiredMixin, NeverCacheMixin, View):
                 source=source,
                 color=color,
                 lines=lines,
+                log_filter=log_filter,
                 target=target,
             )
         except DeployAgentError as exc:
@@ -146,6 +159,11 @@ class LogFetchView(EternalRequiredMixin, NeverCacheMixin, View):
                 status=status,
             )
 
+        # An agent that predates searches drops the key and returns a plain tail;
+        # it would read as a search result, so refuse it instead.
+        if log_filter and data.get("filter") != log_filter:
+            return JsonResponse({"message": _OUTDATED_FILTER_HINT}, status=502)
+
         parsed = parse_log(data.get("text", ""), source)
         return JsonResponse(
             {
@@ -158,6 +176,7 @@ class LogFetchView(EternalRequiredMixin, NeverCacheMixin, View):
                 "truncated": data.get("truncated", False),
                 "note": data.get("note"),
                 "lines_requested": lines,
+                "filter": log_filter,
                 **parsed,
             }
         )

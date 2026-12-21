@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% load l10n static %}
+{% load ishar l10n static %}
 {% block meta_title %}{{ WEBSITE_TITLE }} Log Viewer{% endblock meta_title %}
 {% block meta_description %}Staff log viewer for {{ WEBSITE_TITLE }}.{% endblock meta_description %}
 {% block meta_url %}{% url 'logs' %}#logs{% endblock meta_url %}
@@ -104,7 +104,8 @@
         </div>
         <p class="ac-panel__hint" id="sourceHint">
             <strong>runlog</strong> is the game's primary log file · <strong>stderr</strong> is the game container's
-            Rust/panic output · <strong>Daphne / web</strong> is this site's server log.
+            Rust/panic output · <strong>Daphne / web</strong> is this site's server log. On the runlog,
+            <strong>Deaths</strong> searches the whole file — every death since that color last booted.
         </p>
 
         <!-- Color (per-color sources only) -->
@@ -124,6 +125,16 @@
                 <label class="ac-seg__item ac-seg__item--green" for="color-green" id="color-label-green">
                     Green<span class="ac-live-dot" aria-hidden="true"></span>
                 </label>
+            </div>
+        </div>
+
+        <div id="scopeRow" class="ac-subrow">
+            <span class="ac-label">Show</span>
+            <div class="ac-seg ac-seg--wrap" role="radiogroup" aria-label="Runlog scope" id="scopeSeg">
+                <input class="btn-check" type="radio" name="scope" id="scope-tail" value="" autocomplete="off" checked>
+                <label class="ac-seg__item" for="scope-tail">{% bi "list-ul" %} Recent lines</label>
+                <input class="btn-check" type="radio" name="scope" id="scope-deaths" value="deaths" autocomplete="off">
+                <label class="ac-seg__item" for="scope-deaths" title="Every death since this color last booted">{% bi "heartbreak" %} Deaths</label>
             </div>
         </div>
 
@@ -197,6 +208,7 @@
     const agentDiag = document.getElementById("agentDiag");
     const agentDiagText = document.getElementById("agentDiagText");
     const colorRow = document.getElementById("colorRow");
+    const scopeRow = document.getElementById("scopeRow");
     const linesSel = document.getElementById("linesSel");
     const refreshBtn = document.getElementById("refreshBtn");
     const autoRefresh = document.getElementById("autoRefresh");
@@ -235,6 +247,11 @@
     function currentColor() {
         const el = document.querySelector('input[name="color"]:checked');
         return el ? el.value : "live";
+    }
+    function currentScope() {
+        if (currentSource() !== "runlog") { return ""; }
+        const el = document.querySelector('input[name="scope"]:checked');
+        return el ? el.value : "";
     }
     function currentLogEnv() {
         const el = document.querySelector('input[name="logenv"]:checked');
@@ -395,7 +412,9 @@
         const total = entries.length;
         if (!total) {
             logEmpty.hidden = false;
-            logEmptyText.textContent = "No log lines returned.";
+            logEmptyText.textContent = lastFrame.deaths
+                ? "No deaths since this color last booted."
+                : "No log lines returned.";
         } else if (!shown) {
             logEmpty.hidden = false;
             logEmptyText.textContent = "No lines match the current filters.";
@@ -408,11 +427,12 @@
         bodyEl.scrollTop = bodyEl.scrollHeight;
     }
 
-    let lastFrame = { start: null, end: null, truncated: false };
+    let lastFrame = { start: null, end: null, truncated: false, deaths: false };
     function updateMeta(shown, total) {
         const parts = [];
-        if (shown === total) { parts.push(total + " lines"); }
-        else { parts.push(shown + " / " + total + " lines"); }
+        const unit = lastFrame.deaths ? (total === 1 ? " death" : " deaths") : " lines";
+        if (shown === total) { parts.push(total + unit); }
+        else { parts.push(shown + " / " + total + unit); }
         if (lastFrame.start && lastFrame.end) {
             parts.push(lastFrame.start + " → " + lastFrame.end);
         }
@@ -436,6 +456,7 @@
             source: source,
             color: currentColor(),
             lines: linesSel.value,
+            filter: currentScope(),
         }).then(function (r) {
             inFlight = false;
             refreshBtn.disabled = false;
@@ -456,10 +477,12 @@
                 start: d.timeframe ? d.timeframe.start : null,
                 end: d.timeframe ? d.timeframe.end : null,
                 truncated: !!d.truncated,
+                deaths: d.filter === "deaths",
             };
             let title = SOURCE_LABEL[source] || source;
             if (d.color) { title += " · " + d.color; }
             if (source !== "web" && d.color && d.color === d.live_color) { title += " (LIVE)"; }
+            if (lastFrame.deaths) { title += " · deaths"; }
             outTitle.textContent = title;
             setNote(d.note || "");
             buildLevelChips(d.levels || {});
@@ -476,6 +499,7 @@
     // ---- source/color interplay -----------------------------------------
     function syncColorVisibility() {
         colorRow.hidden = currentSource() === "web";
+        scopeRow.hidden = currentSource() !== "runlog";
     }
 
     document.querySelectorAll('input[name="source"]').forEach(function (el) {
@@ -484,7 +508,7 @@
     document.querySelectorAll('input[name="logenv"]').forEach(function (el) {
         el.addEventListener("change", function () { loadStatus(); fetchLogs(); });
     });
-    document.querySelectorAll('input[name="color"]').forEach(function (el) {
+    document.querySelectorAll('input[name="color"], input[name="scope"]').forEach(function (el) {
         el.addEventListener("change", fetchLogs);
     });
     linesSel.addEventListener("change", fetchLogs);
