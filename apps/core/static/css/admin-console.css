@@ -1237,6 +1237,7 @@ a.ac-link--featured:visited .ac-link__name { color: var(--ac-accent); }
 .ac-chip--danger { color: var(--ac-danger); }
 .ac-chip--warn   { color: var(--ac-warn); }
 .ac-chip--info   { color: var(--ac-info); }
+.ac-chip:disabled { opacity: .45; pointer-events: none; }
 .ac-empty-inline { color: var(--ac-dim); font-size: .82rem; }
 /* These components set `display`, which out-ranks the UA `[hidden]` rule — so a
    plain `el.hidden = true` wouldn't hide them. Restore hideability for the JS

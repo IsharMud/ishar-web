@@ -960,6 +960,11 @@ The `/portal/logs/` page (Eternal+). Reuses the console language; adds:
   label carrying `.ac-seg__item--live`, marking the live color.
 - **`.ac-chip__n`** + **`.ac-chip--{danger,warn,info}`** — count suffix and
   semantic tints for the severity filter chips (base `.ac-chip` is neutral).
+- **Pinned tags** — a source can pin tags (`PINNED_TAGS` in
+  `apps/accounts/utils/log_parse.py`; the runlog pins `DEATH`). A pinned chip
+  always renders first, danger-tinted, outside the 40-chip cap; at a zero count
+  it's a disabled chip (**`.ac-chip:disabled`** — dimmed, inert), so "no deaths
+  in this window" is visible rather than absent.
 - Guard: **`.ac-empty[hidden]`, `.ac-filter[hidden]` { display: none; }** — both
   set `display`, so a plain `el.hidden = true` wouldn't hide them (same gotcha
   as `.hud-btn`); the viewer toggles both from JS.

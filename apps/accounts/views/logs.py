@@ -19,7 +19,8 @@ from apps.core.views.mixins import EternalRequiredMixin, NeverCacheMixin
 from ..utils.deploy_agent import DeployAgentError, fetch_log, log_status
 from ..utils.log_parse import LEVELS, parse_log
 
-# Line-count presets offered in the UI. The agent clamps to its own max.
+# Line-count presets offered in the UI — the only counts the view accepts. The
+# agent clamps to its own max (ISHAR_DEPLOY_LOG_MAX_LINES) on top.
 LINE_CHOICES = (200, 500, 1000, 2000, 5000)
 DEFAULT_LINES = 500
 COLORS = ("live", "blue", "green")
@@ -115,11 +116,12 @@ class LogFetchView(EternalRequiredMixin, NeverCacheMixin, View):
         if color not in COLORS:
             return JsonResponse({"message": "Unknown color."}, status=400)
 
-        raw = request.POST.get("lines", str(DEFAULT_LINES))
         try:
-            lines = max(1, min(int(raw), max(LINE_CHOICES)))
+            lines = int(request.POST.get("lines", DEFAULT_LINES))
         except (TypeError, ValueError):
-            lines = DEFAULT_LINES
+            lines = None
+        if lines not in LINE_CHOICES:
+            return JsonResponse({"message": "Unknown line count."}, status=400)
 
         env, target = _log_env(request)
         try:

@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% load static %}
+{% load l10n static %}
 {% block meta_title %}{{ WEBSITE_TITLE }} Log Viewer{% endblock meta_title %}
 {% block meta_description %}Staff log viewer for {{ WEBSITE_TITLE }}.{% endblock meta_description %}
 {% block meta_url %}{% url 'logs' %}#logs{% endblock meta_url %}
@@ -132,7 +132,7 @@
             <span class="ac-label">Lines</span>
             <select class="ac-field ac-field--inline" id="linesSel" aria-label="Number of lines">
     {% for n in log_line_choices %}
-                <option value="{{ n }}"{% if n == log_default_lines %} selected{% endif %}>{{ n }}</option>
+                <option value="{{ n|unlocalize }}"{% if n == log_default_lines %} selected{% endif %}>{{ n }}</option>
     {% endfor %}
             </select>
             <button type="button" class="ac-btn ac-btn--info" id="refreshBtn">
@@ -344,22 +344,28 @@
         tagFilter.textContent = "";
         if (!tags || !tags.length) { tagFilter.hidden = true; activeTag = null; return; }
         tagFilter.hidden = false;
-        // "all" reset chip.
+        if (!tags.some(function (t) { return t.name === activeTag; })) { activeTag = null; }
         const all = document.createElement("button");
         all.type = "button";
         all.className = "ac-chip" + (activeTag === null ? " ac-chip--active" : "");
         all.textContent = "all tags";
         all.addEventListener("click", function () { activeTag = null; buildTagChips(tags); applyFilter(); });
         tagFilter.appendChild(all);
-        tags.slice(0, 40).forEach(function (t) {
+        // Pinned tags (DEATH on the runlog) always render, ahead of the cap;
+        // at zero they stay visible but inert, reading "none in this window".
+        const pinned = tags.filter(function (t) { return t.pinned; });
+        const rest = tags.filter(function (t) { return !t.pinned; }).slice(0, 40);
+        pinned.concat(rest).forEach(function (t) {
             const chip = document.createElement("button");
             chip.type = "button";
-            chip.className = "ac-chip" + (activeTag === t.name ? " ac-chip--active" : "");
+            chip.className = "ac-chip" + (t.pinned ? " ac-chip--danger" : "") +
+                (activeTag === t.name ? " ac-chip--active" : "");
             chip.textContent = t.name + " ";
             const n = document.createElement("span");
             n.className = "ac-chip__n";
             n.textContent = t.count;
             chip.appendChild(n);
+            chip.disabled = !t.count && activeTag !== t.name;
             chip.addEventListener("click", function () {
                 activeTag = (activeTag === t.name) ? null : t.name;
                 buildTagChips(tags);
