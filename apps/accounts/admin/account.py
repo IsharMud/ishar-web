@@ -44,6 +44,10 @@ class AccountAdmin(UserAdmin):
                     "season_max_tension",
                     "season_woven_essence",
                     "season_loose_essence",
+                    "season_climb_1",
+                    "season_climb_2",
+                    "season_climb_3",
+                    "season_remorts",
                     "max_tension",
                 )
             },
@@ -118,6 +122,10 @@ class AccountAdmin(UserAdmin):
         "season_max_tension",
         "season_woven_essence",
         "season_loose_essence",
+        "season_climb_1",
+        "season_climb_2",
+        "season_climb_3",
+        "season_remorts",
         "max_tension",
         "friend_code",
         "referrer_account"

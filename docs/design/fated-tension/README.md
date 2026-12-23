@@ -13,6 +13,9 @@ report horizontal overflow and page errors. `verify_settings.py` and
 `autologin.py` are the harness-only settings (sqlite, migrations off, a
 `?as=<account>` login shim) — never production.
 
+Set `VERIFY_DIR` to choose where the database and rendered pages go.
+`python -m unittest apps.fated.tests` pins the essence tables without either.
+
 Decisions: `docs/design/decisions.md` (2026-10-15, three entries).
 
 - `player_aelwyn_*.png` — the fixture character: Tension panel (4 · 3 of 10
@@ -22,6 +25,7 @@ Decisions: `docs/design/decisions.md` (2026-10-15, three entries).
 - `player_wren_phone.png` — at the summit, Tension 7, banks 38.
 - `portal_tyrell_phone.png` / `portal_loom_phone.png` — the portal: the
   lifetime-best pill, the Achievements card, the Loom with the burden scale.
+- `portal_pay_phone.png` — four runs, ranked: two in full, a third, nothing.
 - `leaders_tension_*.png` / `leaders_lifetime_desktop.png` — accounts by best
   completed climb; Tyrell above Boric on woven essence at equal Tension.
 - `achievements_tyrell_phone.png` / `achievements_anon_desktop.png` — the

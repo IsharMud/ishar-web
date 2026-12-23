@@ -71,6 +71,7 @@ SeasonalEnigma.objects.create(seasonal_enigma_id=2, enigma_name="Fractured Threa
 Season.objects.create(season_id=16, is_active=True, effective_date=now - dt.timedelta(days=3),
                       expiration_date=now + dt.timedelta(days=25), enigma_id=2, game_state=0,
                       last_challenge_cycle=now - dt.timedelta(days=1), average_essence_gain=0,
+                      tension_slope_above_pct=20, fated_second_run_divisor=1,
                       average_remorts=0, max_essence_gain=0, max_remorts=0, max_renown=0,
                       avg_renown=0, total_remorts=0, auto_cycle=True)
 Class.objects.create(class_id=17, class_name="Fated", class_display="an enigmatic fated",
@@ -89,11 +90,15 @@ def account(pk, name, achievement_points=0, is_private=0, immortal_level=0, **kw
     a.save()
     return a
 
-tyrell = account(1, "Tyrell", season_woven_essence=28, season_loose_essence=2, season_max_tension=4, max_tension=4, achievement_points=10)
-boric = account(2, "Boric", season_woven_essence=16, season_loose_essence=5, season_max_tension=4, max_tension=6, achievement_points=35)
+tyrell = account(1, "Tyrell", season_woven_essence=28, season_loose_essence=2, season_climb_1=28, season_remorts=11, season_max_tension=4, max_tension=4, achievement_points=10)
+boric = account(2, "Boric", season_woven_essence=16, season_loose_essence=5, season_climb_1=16, season_remorts=30, season_max_tension=4, max_tension=6, achievement_points=35)
 selra = account(3, "Selra", season_woven_essence=41, season_loose_essence=0, season_max_tension=3, max_tension=8, is_private=1)
 nobody = account(4, "Nobody", season_woven_essence=0, season_loose_essence=0, season_max_tension=0, max_tension=0)
 staff = account(5, "Eternal", immortal_level=3)
+# The pay cases of ishar-web#220: four climbs and a loose run, and the remort floor.
+corwen = account(6, "Corwen", season_woven_essence=165, season_loose_essence=2, season_climb_1=60, season_climb_2=57, season_climb_3=32,
+                 season_remorts=42, season_max_tension=14, max_tension=14)
+brannoc = account(7, "Brannoc", season_loose_essence=4, season_remorts=14)
 
 AccountFatedSkill.objects.create(account=tyrell, skill_id=51, skill_level=50)      # Frostbite, rare: 0.5
 AccountFatedSkill.objects.create(account=tyrell, skill_id=7, skill_level=255)      # Bless, severed: 0

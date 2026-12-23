@@ -1,7 +1,7 @@
 {% load humanize ishar %}
 {% comment %}
-The account's loom: season standing (woven / loose / best, lifetime best) and
-the bound threads with rarity and burden. Context: standing, loom, owner
+The account's loom: season standing (climb pay / woven / loose / best, lifetime
+best), the runs behind the pay once there is more than one, and the bound threads with rarity and burden. Context: standing, loom, owner
 (bool: the viewer is this account), help_topics.
 {% endcomment %}
     <div class="ac-panel">
@@ -11,16 +11,22 @@ the bound threads with rarity and burden. Context: standing, loom, owner
             <a class="anchor-link" href="#loom" aria-label="Link to this section: The Loom"></a>
         </div>
         <p class="ac-panel__hint">
-            Woven essence is banked by ascension and survives death; loose essence is
-            the current climb's high-water, also never lost. Both pay out at season's end.
+            At season's end the loom pays your three best runs: each finished climb is a
+            run, and loose essence is one more. Where the season's remorts come to more,
+            they are paid instead. Neither woven nor loose essence is lost on death.
             Only a completed climb sets a best.
         </p>
+{% with pay=standing.climb_pay %}
         <div class="ac-tiles">
-            <span class="ac-tile {% if standing.woven %}ac-tile--ok{% else %}ac-tile--muted{% endif %}" title="Essence woven in by ascension this season">
+            <span class="ac-tile {% if pay.total %}ac-tile--accent{% else %}ac-tile--muted{% endif %}" title="What this season's climbs will pay, before the season's flat bonuses">
+                <span class="ac-tile__n">{{ pay.total|intcomma }}</span>
+                <span class="ac-tile__label">Climb pay</span>
+            </span>
+            <span class="ac-tile {% if standing.woven %}ac-tile--ok{% else %}ac-tile--muted{% endif %}" title="Every climb banked by ascension this season, paid or not">
                 <span class="ac-tile__n">{{ standing.woven|intcomma }}</span>
                 <span class="ac-tile__label">Woven</span>
             </span>
-            <span class="ac-tile {% if standing.loose %}ac-tile--info{% else %}ac-tile--muted{% endif %}" title="This climb's high-water, paid at season's end">
+            <span class="ac-tile {% if standing.loose %}ac-tile--info{% else %}ac-tile--muted{% endif %}" title="The best any life not yet woven in has stood at this season">
                 <span class="ac-tile__n">{{ standing.loose|intcomma }}</span>
                 <span class="ac-tile__label">Loose</span>
             </span>
@@ -33,6 +39,29 @@ the bound threads with rarity and burden. Context: standing, loom, owner
                 <span class="ac-tile__label">Lifetime best</span>
             </span>
         </div>
+{% if pay.runs|length > 1 %}
+        <div class="ac-rows mt-2">
+{% for run in pay.runs %}
+            <div class="ac-row">
+                <span class="ac-row__icon">{% if run.kind == "woven" %}{% bi "gem" %}{% else %}{% bi "activity" %}{% endif %}</span>
+                <div class="ac-row__main">
+                    <div class="ac-row__title">{{ run.value }} {{ run.kind }}</div>
+                    <div class="ac-row__meta"><span>pays {{ run.share }}</span></div>
+                </div>
+                <div class="ac-row__side">
+                    <span class="ac-pill {% if run.pay %}ac-pill--ok{% else %}ac-pill--muted{% endif %}" title="What this run pays">{{ run.pay }}</span>
+                </div>
+            </div>
+{% endfor %}
+        </div>
+{% endif %}
+{% if pay.remorts %}
+        <p class="ac-panel__hint mt-2 mb-0">
+            Remorts this season: {{ pay.remorts|intcomma }}, counted across every life and worth {{ pay.floor }}.
+            {% if pay.floor_pays %}That is more than the {{ pay.ranked }} your runs come to, so the remorts are paid instead.{% else %}Your runs come to {{ pay.ranked }}, so the runs are paid.{% endif %}
+        </p>
+{% endif %}
+{% endwith %}
 
         <div class="ac-panel__h mt-3" id="threads">
             {% bi "link-45deg" %}

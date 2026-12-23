@@ -5513,13 +5513,14 @@
 
         out.push(el("div", { class: "tn-h" }, [el("span", { text: "This season" })]));
         out.push(el("div", { class: "season-tiles" }, [
+            seasonTile(tn.climb_pay, "Climb pay"),
             seasonTile(tn.woven, "Woven"),
             seasonTile(tn.loose, "Loose"),
             seasonTile(tn.best, "Best"),
             seasonTile(tn.lifetime_best, "Lifetime best")
         ]));
         out.push(el("div", { class: "tn-line", text:
-            "Woven essence is banked by ascension and survives death; loose is this climb's high-water, also never lost. Only a completed climb sets a best." }));
+            "Climb pay is your three best runs, loose essence among them, or your season remorts (" + (Number(tn.season_remorts) || 0) + " so far) where those come to more. Neither woven nor loose is lost on death. Only a completed climb sets a best." }));
         return out;
     }
 
@@ -7177,7 +7178,7 @@
                         { id: 8, family: "exposed", tier: 2, name: "Laid Bare", weight: 35, rule: "You take 25% more damage from all sources." }
                     ],
                     threads: [{ skill_id: 51, name: "Frostbite", level: 50, rarity: 2, burden: 5 }],
-                    woven: 28, loose: 2, best: 4, lifetime_best: 4 } },
+                    woven: 28, loose: 2, season_remorts: 11, climbs: [28, 0, 0], climb_pay: 30, best: 4, lifetime_best: 4 } },
             "Char.Achievements": { points: 45, achievements: [
                 { id: 3, name: "Welcome to Ishar!", desc: "Create your first character and begin your journey within the world of Ishar!", category: "GENERAL", points: 5, done: true, date: Math.floor(Date.now() / 1000) - 86400 * 40, by: "Aelwyn" },
                 { id: 5, name: "Well on your way!", desc: "Reach level 5 on any class for the first time.", category: "GENERAL", points: 5, done: true, date: Math.floor(Date.now() / 1000) - 86400 * 38, by: "Aelwyn" },

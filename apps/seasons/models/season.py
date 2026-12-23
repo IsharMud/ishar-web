@@ -127,6 +127,29 @@ class Season(models.Model):
         ),
         verbose_name="Auto-Cycle?",
     )
+    # What a Fated season pays (ishar-mud TensionPayRule; read through
+    #   apps.fated.essence.PayTerms). Never edited mid-season: banked essence
+    #   is stored as a value and would stop matching its Tension.
+    tension_slope_knee = models.PositiveSmallIntegerField(
+        default=5,
+        help_text="Tension points that each add 20% before the rate changes.",
+        verbose_name="Tension Slope Knee",
+    )
+    tension_slope_above_pct = models.PositiveSmallIntegerField(
+        default=10,
+        help_text="Percent each Tension point past the knee adds.",
+        verbose_name="Tension Slope Above Knee (%)",
+    )
+    fated_second_run_divisor = models.PositiveSmallIntegerField(
+        default=2,
+        help_text="An account's second-best run pays its worth divided by this.",
+        verbose_name="Second Run Divisor",
+    )
+    fated_third_run_divisor = models.PositiveSmallIntegerField(
+        default=3,
+        help_text="An account's third-best run pays its worth divided by this.",
+        verbose_name="Third Run Divisor",
+    )
 
     class Meta:
         managed = False
