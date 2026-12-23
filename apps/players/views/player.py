@@ -69,7 +69,7 @@ class PlayerView(LoginRequiredMixin, NeverCacheMixin, DetailView):
         context["can_inspect"] = can_inspect
         if can_inspect:
             context["standing"] = self.build_standing(player)
-        # The Tension and Loom panels exist only for a Fated character in a
+        # The Tension panel exists only for a Fated character in a
         #   Fated season — anywhere else the columns read as zeros.
         context["tension"] = player_tension_context(player)
         return context

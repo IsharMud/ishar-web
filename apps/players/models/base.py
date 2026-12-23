@@ -508,6 +508,12 @@ class PlayerBase(models.Model):
         return "%i seconds" % self.online
 
     @property
+    def last_seen(self):
+        # The autosave rewrites `logout` mid-session, so neither column alone
+        #   says when the player was last here.
+        return max(self.logon, self.logout)
+
+    @property
     def player_css(self) -> str:
         # Player CSS class.
         return f"{self.get_player_type().lower()}-player"
@@ -595,8 +601,11 @@ class PlayerBase(models.Model):
         return self.get_player_type()
 
     def upgrades(self):
-        # Method to find active remort upgrades for the player.
+        # Renown-bought upgrades only, by the game's own rule (class.c):
+        #   Vitality and essence perks share the table but cost no renown.
         return self.all_remort_upgrades.filter(
             player=self,
+            upgrade__can_buy=True,
+            essence_perk=False,
             value__gt=0
         )

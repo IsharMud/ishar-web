@@ -386,18 +386,20 @@ Status: **formalized.**
 
 ### `.ac-tile__of` — denominator inside a tile
 A dim, half-size unit after the tile's number: `3<span class="ac-tile__of">of 10</span>`.
-Used: the profile Tension panel (remorts of the summit). Status: **formalized.**
+Used: the profile Tension panel (remorts of the summit, board ranks). Status: **formalized.**
 
 ### Tension partials — `partials/tension_life.html`, `partials/tension_loom.html`
 The Fated surfaces (`apps/fated/templates/partials/`), built from tiles,
-rows and pills only. *Life*: Tension · remorts of 10 · banks on ascension
-tiles, the tied knots as rows (rule in `__meta`, weight pill in `__side`),
-copy states for untied / between lives / at the summit. *Loom*: woven /
+rows and pills only. *Life* (public): this life's Tension · remorts of 10 ·
+season best · lifetime best tiles, the bests linking to their boards with the
+rank in `.ac-tile__of`, then the tied knots as rows (rule in `__meta`, weight pill in `__side`),
+copy states for untied / between lives / at the summit. *Loom* (the owner's portal only): woven /
 loose / best / lifetime tiles, then the bound threads as rows (rarity and
 level or tier in `__meta`, burden pill; `.ac-row--severed` strikes a cut
 thread through). Context comes from `apps/fated/context.py`; include with
-`life`/`between_lives` and `standing`/`loom`/`help_topics`. Used: player
-profile, portal. Status: **formalized** (decisions.md 2026-10-15).
+`life`/`between_lives`/`standing` and `standing`/`loom`/`help_topics`. Used:
+player profile (*Life*), portal (*Loom*). Status: **formalized** (decisions.md
+2026-10-15, 2026-12-23).
 
 ### `.ac-row--tied` / `.ac-row--severed` — Fated row states
 `--tied` (ok wash, ok icon, no strike-through) marks a knot the viewer's own

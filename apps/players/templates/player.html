@@ -107,6 +107,14 @@
                 completed {{ player.challenges_completed|intcomma }} challenge{{ player.challenges_completed|pluralize }}.
             </li>
 {% endif %}
+{% if player.account.achievement_points %}
+            <li class="mb-1" title="Achievement Points: {{ player.account.achievement_points|intcomma }}">
+                {% bi "dot" css="text-ishar" %}
+                {{ player.get_player_gender_own|title }} account holds
+                {{ player.account.achievement_points|intcomma }}
+                <a href="{% url 'achievements' %}#achievements">achievement</a> point{{ player.account.achievement_points|pluralize }}.
+            </li>
+{% endif %}
             <li class="mb-1" title="Alignment: {{ player.get_player_alignment }} ({{ player.common.alignment }})">
                 {% bi "dot" css="text-ishar" %}
                 {{ player.get_player_gender_own|title }} alignment {{ player.get_player_phrase }}
@@ -142,8 +150,7 @@
     </div>
 
 {% if tension %}
-{% include "partials/tension_life.html" with life=tension.life between_lives=tension.between_lives %}
-{% include "partials/tension_loom.html" with standing=tension.standing loom=tension.loom help_topics=tension.help_topics burden_table=tension.burden_table %}
+{% include "partials/tension_life.html" with life=tension.life between_lives=tension.between_lives standing=tension.standing %}
 {% endif %}
 
     <div class="ac-panel">
@@ -276,7 +283,7 @@
         </div>
         <p class="ac-panel__hint">
             Lifetime totals compared against all {{ standing.peer_count }}
-            living mortal characters.
+            living mortal characters. Visible only to the owner and staff.
         </p>
         <div class="ac-bars">
 {% for row in standing.rows %}
@@ -305,6 +312,7 @@
             Ledger
             <a class="anchor-link" href="#ledger" aria-label="Link to this section: Ledger"></a>
         </div>
+        <p class="ac-panel__hint">Visible only to the owner and staff.</p>
         <dl class="ac-kv mb-0">
             <dt>Bank</dt>
             <dd>{{ player.bankacc|intcomma }}</dd>
@@ -316,6 +324,8 @@
             <dd>{{ player.favors|intcomma }}</dd>
             <dt>Karma</dt>
             <dd>{{ player.common.karma|intcomma }}</dd>
+            <dt>Time Played</dt>
+            <dd>{{ player.statistics.get_total_play_time }}</dd>
         </dl>
     </div>
 {% endif %}
@@ -327,28 +337,16 @@
             <a class="anchor-link" href="#time" aria-label="Link to this section: Time"></a>
         </div>
         <ul class="list-unstyled mb-0">
-            <li class="mb-1" title="Logged On: {{ player.logon|naturaltime }} ({{ player.logon }})">
+            <li class="mb-1">
                 {% bi "door-open" css="text-ishar" %}
-                {{ player.get_player_gender|title }} last logged on
-                <time datetime="{{ player.logon|date:'c' }}">{{ player.logon|naturaltime }}</time>,
-                on {{ player.logon|date }}.
-            </li>
-            <li class="mb-1" title="Logged Out: {{ player.logout|naturaltime }} ({{ player.logout }})">
-                {% bi "door-closed" css="text-ishar" %}
-                {{ player.get_player_gender|title }} last logged out
-                <time datetime="{{ player.logout|date:'c' }}">{{ player.logout|naturaltime }}</time>,
-                on {{ player.logout|date }}.
+                {{ player.name|title }} was last seen
+                <time datetime="{{ player.last_seen|date:'Y-m-d' }}">{{ player.last_seen|naturalday }}</time>.
             </li>
             <li class="mb-1" title="Birth: {{ player.birth|naturaltime }} ({{ player.birth }})">
                 {% bi "sunrise" css="text-ishar" %}
                 {{ player.get_player_gender|title }} was born
                 <time datetime="{{ player.birth|date:'c' }}">{{ player.birth|naturaltime }}</time>,
                 on {{ player.birth|date }}.
-            </li>
-            <li class="mb-1" title="Played For: {{ player.statistics.get_total_play_time }} ({{ player.statistics.total_play_time|intcomma }} seconds)">
-                {% bi "hourglass" css="text-ishar" %}
-                {{ player.get_player_gender|title }} {{ player.get_player_phrase_owns }}
-                played for {{ player.statistics.get_total_play_time }}.
             </li>
         </ul>
     </div>

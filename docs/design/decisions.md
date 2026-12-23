@@ -3076,3 +3076,33 @@ template, and nothing would catch the next omission.
 **Notes.** Django admin (Jazzmin) list and read-only displays follow the
 setting, so admin numbers no longer group. That is acceptable for a staff
 surface, and it removes the commas admin had been putting in ids.
+
+## 2026-12-23 — The public profile shows standing, not holdings
+
+**Problem.** A player reported that profiles share too much. Any logged-in
+viewer could read an account's bound threads, woven and loose essence, exact
+play time and exact logon/logout times. The Remort Upgrades panel also listed
+Vitality (an essence upgrade) as if it were bought with renown.
+
+**Decision.** A public profile carries what a character has *achieved*; what
+it *holds* belongs to the owner. Amends 2026-10-15 (Tension) and 2026-07-27
+(the two-tier profile).
+
+- **The Loom leaves the profile** and stays on the owner's portal. The Tension
+  panel shows this life's Tension, remorts, season best and lifetime best with
+  their board ranks, and the tied knots. "Banks on ascension" and the loom
+  burden are gone with it.
+- **Achievement points** join the public details.
+- **Time played** moves to the ledger. Logon and logout collapse into a
+  day-level "last seen": the autosave rewrites `logout` mid-session, so the
+  pair was unreliable as well as intrusive.
+- **Ledger and standing** stay gated to the owner and Eternal+, and now say
+  so. An owner could not tell the panels were private.
+- **Remort Upgrades** follows the game's own rule (`can_buy` and not an
+  essence perk).
+- **The Tension boards drop loose essence**, which never affected rank. Woven
+  stays, because it breaks ties.
+
+**Notes.** The account name stays public: it is already visible in game.
+Profile ranks and the boards share one queryset (`tension_board`), so they
+cannot disagree.

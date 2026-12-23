@@ -53,7 +53,6 @@
                     <th class="ac-table__num" scope="col" title="Best this season">Season</th>
 {% endif %}
                     <th class="ac-table__num" scope="col" title="Essence banked by ascension this season">Woven</th>
-                    <th class="ac-table__num" scope="col" title="This climb's high-water, paid at season's end">Loose</th>
                 </tr>
             </thead>
             <tbody>
@@ -71,7 +70,6 @@
                     <td class="ac-table__num">{{ leader.season_max_tension }}</td>
 {% endif %}
                     <td class="ac-table__num">{{ leader.season_woven_essence|intcomma }}</td>
-                    <td class="ac-table__num">{{ leader.season_loose_essence|intcomma }}</td>
                 </tr>
 {% endfor %}
             </tbody>
