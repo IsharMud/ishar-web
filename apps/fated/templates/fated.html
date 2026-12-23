@@ -143,8 +143,8 @@
             <dd>Woven essence, at the Tension this climb was played at.</dd>
         </dl>
         <p class="mb-0">
-            A character parked at remort {{ summit }} may keep playing, but earns no essence beyond one
-            climb's worth and holds no rank — while every death returns them to the same
+            A character parked at remort {{ summit }} may keep playing, but earns no essence beyond its
+            ten remorts, forgoes what the eleventh prayer would add, and holds no rank — while every death returns them to the same
             floor an ascender starts from.
         </p>
     </div>
@@ -158,14 +158,43 @@
             Fated essence comes in two states. <strong>Woven</strong> essence has been banked
             by an ascension: locked in the moment you ascend, it survives death and pays out
             when the season ends. A completed climb is worth {{ bank_floor }} woven essence at
-            Tension 0, and a fifth more for every point of Tension it was climbed at.
+            Tension 0, and a fifth more for every point of Tension it was climbed at{% if terms.bends %},
+            up to Tension {{ terms.slope_knee }}; each point past that adds {{ terms.slope_above_pct }}%{% endif %}.
+            Fractions are dropped.
         </p>
         <p class="mb-0">
-            <strong>Loose</strong> essence is the current climb: the best remort you have
-            reached, multiplied by that life's Tension, paid when the season ends. Loose
-            essence is not lost on death — the high-water mark persists. Ascending weaves it
-            in and begins the next climb. Without ascending, loose essence caps at one climb's
+            <strong>Loose</strong> essence is the climb not yet woven in: one for each remort
+            a life has reached, raised by that life's Tension, paid when the season ends. It
+            is a high-water mark for the season — the best any of your lives has stood at. It
+            is not lost on death, and a new life raises it only by passing it. Ascending
+            weaves it in and begins the next climb. Ten remorts are worth ten; the eleventh
+            prayer makes it sixteen. Without ascending, loose essence stops at ten remorts'
             worth for the whole season.
+        </p>
+    </div>
+
+    <div class="ac-panel">
+        <div class="ac-panel__h" id="pay">
+            {% bi "cash-stack" %} What the season pays
+            <a class="anchor-link" href="#pay" aria-label="Link to this section: What the season pays"></a>
+        </div>
+        <p>
+            The loom pays a season's three best <strong>runs</strong>. Each finished climb is
+            a run, and your loose essence is one more. The best is paid in full, the second
+            {{ terms.second_share }}, and the third {{ terms.third_share }}, fractions dropped;
+            a fourth pays nothing until it passes one of them.
+        </p>
+        <p>
+            The loom also counts every <strong>remort</strong> you make in the season,
+            whichever life made it. If that count is higher than what your runs pay, it is
+            paid in their place: one essence for each remort, sixteen at the most. It is never
+            added on top of them.
+        </p>
+        <p class="mb-0">
+            Besides these, a Fated season pays two essence for playing a Fated at all, one
+            more once any climb or remort has earned essence, and two for each engagement
+            milestone you reach. In the game, <code>season</code> shows all of it; your
+            <a href="{% url 'portal' %}#loom">portal page</a> shows what your climbs pay.
         </p>
     </div>
 

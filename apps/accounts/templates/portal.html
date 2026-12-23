@@ -292,10 +292,12 @@
                         <span class="ac-tile__n">{{ request.user.current_essence|intcomma }}</span>
                         <span class="ac-tile__label">Current</span>
                     </span>
+{% if not tension %}
                     <span class="ac-tile {% if request.user.seasonal_earned %}ac-tile--ok{% else %}ac-tile--muted{% endif %}">
                         <span class="ac-tile__n">{{ request.user.seasonal_earned }}</span>
                         <span class="ac-tile__label">Earned this season</span>
                     </span>
+{% endif %}
                 </div>
             </div>
         </div>

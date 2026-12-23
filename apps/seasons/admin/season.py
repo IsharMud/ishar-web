@@ -63,6 +63,17 @@ class SeasonAdmin(ModelAdmin):
             },
         ),
         (
+            "Fated Pay",
+            {
+                "fields": (
+                    "tension_slope_knee",
+                    "tension_slope_above_pct",
+                    "fated_second_run_divisor",
+                    "fated_third_run_divisor",
+                )
+            },
+        ),
+        (
             "Leader",
             {
                 "fields": (
@@ -93,6 +104,10 @@ class SeasonAdmin(ModelAdmin):
         "next_enigma",
         "new_features_on",
         "auto_cycle",
+        "tension_slope_knee",
+        "tension_slope_above_pct",
+        "fated_second_run_divisor",
+        "fated_third_run_divisor",
     )
     search_fields = (
         "seasonal_leader_name",

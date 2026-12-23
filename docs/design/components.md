@@ -393,8 +393,9 @@ The Fated surfaces (`apps/fated/templates/partials/`), built from tiles,
 rows and pills only. *Life* (public): this life's Tension · remorts of 10 ·
 season best · lifetime best tiles, the bests linking to their boards with the
 rank in `.ac-tile__of`, then the tied knots as rows (rule in `__meta`, weight pill in `__side`),
-copy states for untied / between lives / at the summit. *Loom* (the owner's portal only): woven /
-loose / best / lifetime tiles, then the bound threads as rows (rarity and
+copy states for untied / between lives / at the summit. *Loom* (the owner's portal only): climb
+pay / woven / loose / best / lifetime tiles, the season's runs as rows once there is more
+than one (share in `__meta`, pay pill), the season-remorts line, then the bound threads as rows (rarity and
 level or tier in `__meta`, burden pill; `.ac-row--severed` strikes a cut
 thread through). Context comes from `apps/fated/context.py`; include with
 `life`/`between_lives`/`standing` and `standing`/`loom`/`help_topics`. Used:

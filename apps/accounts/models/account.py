@@ -151,13 +151,33 @@ class Account(AbstractBaseUser, PermissionsMixin):
     )
     season_woven_essence = models.PositiveIntegerField(
         default=0,
-        help_text="Essence banked by ascension this season (death-proof).",
+        help_text="Every bank this season summed, paid or not (death-proof).",
         verbose_name="Season Woven Essence",
     )
     season_loose_essence = models.PositiveIntegerField(
         default=0,
         help_text="This season's unascended climb high-water (never lost on death).",
         verbose_name="Season Loose Essence",
+    )
+    season_climb_1 = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Best finished climb this season, as banked; 0 is none.",
+        verbose_name="Season Climb 1",
+    )
+    season_climb_2 = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Second-best finished climb this season, as banked; 0 is none.",
+        verbose_name="Season Climb 2",
+    )
+    season_climb_3 = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Third-best finished climb this season, as banked; 0 is none.",
+        verbose_name="Season Climb 3",
+    )
+    season_remorts = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Remorts made this season, counted across every life.",
+        verbose_name="Season Remorts",
     )
     max_tension = models.PositiveSmallIntegerField(
         default=0,

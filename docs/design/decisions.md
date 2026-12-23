@@ -3106,3 +3106,31 @@ it *holds* belongs to the owner. Amends 2026-10-15 (Tension) and 2026-07-27
 **Notes.** The account name stays public: it is already visible in game.
 Profile ranks and the boards share one queryset (`tension_board`), so they
 cannot disagree.
+
+## 2026-12-23 — Fated pay is ranked, by the season's own terms
+
+**Problem.** The Loom showed woven and loose essence as if a season paid their
+sum. The game pays an account's three best runs, or its season remorts where
+those come to more (ishar-mud#1990, #2129). The portal's "Earned this season"
+tile was a third figure, from the pre-Fated formula.
+
+**Decision.** Amends 2026-10-15 (Tension).
+
+- **Climb pay leads the Loom.** Once there is more than one run, each is listed
+  with its share, as `season` lists them. A line says whether the runs or the
+  remorts are paid.
+- **The terms come from the `seasons` row** (`PayTerms`): the slope's knee, the
+  rate past it, and the run divisors. The guide's wording reads them too, so
+  it changes with the season. Terms the game would refuse fall back to the
+  standard ones, as they do there.
+- **`apps/fated/essence.py` holds the pay arithmetic,** free of Django, with
+  the game's own unit-test tables pinned in `apps/fated/tests.py`.
+- **The HUD shows the feed's `climb_pay`** and computes nothing.
+- **"Earned this season" is hidden in a Fated season.** The exact total needs
+  the engagement milestone count, which the game does not store yet
+  (ishar-mud#2005), so the site shows climb pay and points to `season`.
+- **`.ac-tiles` go two abreast on phones,** site-wide.
+
+**Notes.** `Account` and `Season` now name columns from the game's
+`fated_ranked_runs` migration, and both load on nearly every request. Deploy
+the game first: without those columns the whole site fails, not one panel.

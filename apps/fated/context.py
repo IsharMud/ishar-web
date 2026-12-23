@@ -2,43 +2,44 @@
 only competitive standing; the loom and essence stay on the owner's portal."""
 from apps.seasons.utils import get_current_season
 
+from .essence import PayTerms
 from .tension import (
     HELP_TOPICS, account_loom, account_standing, board_rank, burden_table,
     player_life,
 )
 
 
-def fated_season_active() -> bool:
+def current_season():
+    """The active season, or None when it cannot be read."""
     try:
-        season = get_current_season()
+        return get_current_season()
     except Exception:
-        return False
+        return None
+
+
+def fated_season_active() -> bool:
+    season = current_season()
     return bool(season and season.is_fated)
 
 
-def account_tension_context(account, in_fated_season=None) -> dict:
+def account_tension_context(account) -> dict:
     """The account-level Tension block: standing + the loom. Empty outside a
     Fated season, where every season field reads as zero."""
-    if in_fated_season is None:
-        in_fated_season = fated_season_active()
-    if not in_fated_season:
+    season = current_season()
+    if not (season and season.is_fated):
         return {}
     return {
-        "standing": account_standing(account),
+        "standing": account_standing(account, PayTerms.of(season)),
         "loom": account_loom(account),
         "help_topics": HELP_TOPICS,
         "burden_table": burden_table(),
     }
 
 
-def player_tension_context(player, in_fated_season=None) -> dict:
+def player_tension_context(player) -> dict:
     """The public block: this life, and the account's best climbs with their
     board ranks. Empty for a non-Fated character or outside a Fated season."""
-    if not player.is_fated():
-        return {}
-    if in_fated_season is None:
-        in_fated_season = fated_season_active()
-    if not in_fated_season:
+    if not player.is_fated() or not fated_season_active():
         return {}
     account = player.account
     return {

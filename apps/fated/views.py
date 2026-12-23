@@ -7,10 +7,11 @@ from apps.accounts.models import Account
 from apps.core.views.mixins import NeverCacheMixin
 from apps.players.models import Player
 
-from .context import fated_season_active
+from .context import current_season, fated_season_active
+from .essence import SUMMIT_REMORTS, PayTerms, bank
 from .tension import (
-    FATED_CLASS_ID, HELP_TOPICS, KNOTS_UNTIED, SUMMIT_REMORTS, Knot, bank,
-    burden_table, knot_menu, tension_board, tenths, tied_knots,
+    FATED_CLASS_ID, HELP_TOPICS, KNOTS_UNTIED, Knot, burden_table, knot_menu,
+    tension_board, tenths, tied_knots,
 )
 
 
@@ -76,11 +77,14 @@ class FatedView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        season = current_season()
+        terms = PayTerms.of(season)
         context["burden_table"] = burden_table()
-        context["bank_floor"] = bank(0)
+        context["terms"] = terms
+        context["bank_floor"] = bank(0, terms)
         context["summit"] = SUMMIT_REMORTS
         context["help_topics"] = HELP_TOPICS
-        context["fated_season"] = fated_season_active()
+        context["fated_season"] = bool(season and season.is_fated)
         return context
 
 
