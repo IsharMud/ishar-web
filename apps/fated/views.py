@@ -10,7 +10,7 @@ from apps.players.models import Player
 from .context import fated_season_active
 from .tension import (
     FATED_CLASS_ID, HELP_TOPICS, KNOTS_UNTIED, SUMMIT_REMORTS, Knot, bank,
-    burden_table, knot_menu, tenths, tied_knots,
+    burden_table, knot_menu, tension_board, tenths, tied_knots,
 )
 
 
@@ -26,15 +26,8 @@ class TensionLeadersView(LoginRequiredMixin, NeverCacheMixin, ListView):
     model = Account
     template_name = "tension_leaders.html"
 
-    @property
-    def rank_field(self) -> str:
-        return "max_tension" if self.lifetime else "season_max_tension"
-
     def get_queryset(self):
-        qs = super().get_queryset().filter(**{f"{self.rank_field}__gt": 0})
-        return qs.order_by(
-            f"-{self.rank_field}", "-season_woven_essence", "account_name",
-        ).prefetch_related(
+        return tension_board(self.lifetime).prefetch_related(
             # The account's living Fated characters, for the name link.
             Prefetch(
                 "players",

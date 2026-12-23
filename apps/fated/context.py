@@ -1,8 +1,11 @@
-"""Template context for the Tension panels, shared by the player profile and
-the portal so both pages read the same numbers from the same code."""
+"""Template context for the Tension panels. The profile is public and carries
+only competitive standing; the loom and essence stay on the owner's portal."""
 from apps.seasons.utils import get_current_season
 
-from .tension import HELP_TOPICS, account_loom, account_standing, burden_table, player_life
+from .tension import (
+    HELP_TOPICS, account_loom, account_standing, board_rank, burden_table,
+    player_life,
+)
 
 
 def fated_season_active() -> bool:
@@ -29,13 +32,22 @@ def account_tension_context(account, in_fated_season=None) -> dict:
 
 
 def player_tension_context(player, in_fated_season=None) -> dict:
-    """The character-level block (this life) plus the account block. Empty for
-    a non-Fated character."""
+    """The public block: this life, and the account's best climbs with their
+    board ranks. Empty for a non-Fated character or outside a Fated season."""
     if not player.is_fated():
         return {}
-    context = account_tension_context(player.account, in_fated_season)
-    if not context:
+    if in_fated_season is None:
+        in_fated_season = fated_season_active()
+    if not in_fated_season:
         return {}
-    context["life"] = player_life(player, loom=context["loom"])
-    context["between_lives"] = bool(player.is_deleted)
-    return context
+    account = player.account
+    return {
+        "life": player_life(player),
+        "between_lives": bool(player.is_deleted),
+        "standing": {
+            "best": account.season_max_tension or 0,
+            "best_rank": board_rank(account),
+            "lifetime_best": account.max_tension or 0,
+            "lifetime_rank": board_rank(account, lifetime=True),
+        },
+    }

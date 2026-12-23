@@ -5,6 +5,7 @@ a life — these helpers exist for display breakdowns and account panels.
 """
 from dataclasses import dataclass, field
 
+from apps.accounts.models import Account
 from apps.skills.utils import PASSIVE_SKILL_TYPE, RARITY_NAMES
 
 from .models import AccountFatedSkill, TensionModifier
@@ -174,10 +175,6 @@ def tied_knots(mask: int, menu=None) -> list:
     return [Knot(modifier=k, tied=True) for k in by_family.values()]
 
 
-def knot_weight(knots) -> int:
-    return sum(k.weight for k in knots)
-
-
 @dataclass
 class Life:
     """This life's Tension, as the `score` line reads it."""
@@ -185,7 +182,6 @@ class Life:
     locked: int                      # players.tension_locked
     remorts: int
     knots: list
-    burden: int                      # tenths, live
     summit: int = SUMMIT_REMORTS
 
     @property
@@ -197,33 +193,15 @@ class Life:
         return max(0, self.locked)
 
     @property
-    def knot_weight(self) -> int:
-        return knot_weight(self.knots)
-
-    @property
-    def knot_weight_display(self) -> str:
-        return tenths(self.knot_weight)
-
-    @property
-    def burden_display(self) -> str:
-        return tenths(self.burden)
-
-    @property
     def at_summit(self) -> bool:
         return self.remorts >= self.summit
 
-    @property
-    def bank(self) -> int:
-        return bank(self.tension)
 
-
-def player_life(player, loom=None) -> Life:
-    loom = loom if loom is not None else account_loom(player.account)
+def player_life(player) -> Life:
     return Life(
         locked=player.tension_locked,
         remorts=player.remorts,
         knots=tied_knots(player.knots_mask),
-        burden=loom.burden,
     )
 
 
@@ -252,3 +230,17 @@ def account_standing(account) -> Standing:
         best=account.season_max_tension or 0,
         lifetime_best=account.max_tension or 0,
     )
+
+
+def tension_board(lifetime=False):
+    """Accounts that completed a climb above Tension 0, in rank order."""
+    field = "max_tension" if lifetime else "season_max_tension"
+    return Account.objects.filter(**{f"{field}__gt": 0}).order_by(
+        f"-{field}", "-season_woven_essence", "account_name",
+    )
+
+
+def board_rank(account, lifetime=False):
+    """The account's place on the Tension board, or None when unranked."""
+    ranked = list(tension_board(lifetime).values_list("pk", flat=True))
+    return ranked.index(account.pk) + 1 if account.pk in ranked else None
