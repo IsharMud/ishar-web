@@ -1,14 +1,14 @@
 """
-The application form (first submission and revision) and its JSON submit
-endpoint. One endpoint covers both: if the account's open application is
-awaiting revision, the POST is a resubmit; otherwise it creates a new one.
+The application form (first submission, edit, and revision) and its JSON submit
+endpoint. One endpoint covers all three; the open application's status decides
+which. The form sends back the status it was opened under, so a staff decision
+made while someone is typing can't turn their edit into something else.
 """
 import json
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic.base import TemplateView, View
 
@@ -27,24 +27,17 @@ def _open_application(account):
 
 
 class TrialApplyView(LoginRequiredMixin, NeverCacheMixin, TemplateView):
-    """The application form — empty, or prefilled for a revision."""
+    """The application form — empty, or prefilled for an edit or revision."""
 
     http_method_names = ("get",)
     template_name = "trial_apply.html"
-
-    def get(self, request, *args, **kwargs):
-        application = _open_application(request.user)
-        # An application under review isn't editable — show its status instead.
-        if application and application.status == TrialStatus.SUBMITTED:
-            return redirect("trial_application")
-        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         application = _open_application(user)
         revision_note = None
-        if application:
+        if application and application.is_needs_revision():
             revision_note = (
                 application.comments.filter(
                     is_internal=False, body__startswith="Needs revision:"
@@ -83,9 +76,18 @@ class TrialApplySubmitView(LoginRequiredMixin, NeverCacheMixin, View):
                 {"ok": False, "message": "Malformed submission."}, status=400
             )
         application = _open_application(request.user)
+        if data.get("status") != (application.status if application else ""):
+            return JsonResponse({
+                "ok": False,
+                "message": "Your application's status changed while this page "
+                           "was open. Copy anything you want to keep, then "
+                           "reload.",
+            }, status=409)
         try:
             if application and application.status == TrialStatus.NEEDS_REVISION:
                 services.resubmit(application, request.user, data)
+            elif application:
+                services.edit(application, request.user, data)
             else:
                 services.submit(request.user, data)
         except ValidationError as exc:

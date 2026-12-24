@@ -3134,3 +3134,37 @@ tile was a third figure, from the pre-Fated formula.
 **Notes.** `Account` and `Season` now name columns from the game's
 `fated_ranked_runs` migration, and both load on nearly every request. Deploy
 the game first: without those columns the whole site fails, not one panel.
+
+## 2026-12-24 — Trial applications get a review step
+
+**Problem.** An applicant's typos went straight to staff. The form submitted
+in one tap, and an application under review can't be edited.
+
+**Decision.** Amends 2026-07-29 (Immortal Trials).
+
+- **Review, then submit.** The form's button opens a read-only view of what
+  staff will read, in the same `.ac-kv` / `.ac-quote` markup as the
+  application page. Submitting happens only from there. Revisions use it too.
+- **It is a client-side step on the same page,** so there is still no draft
+  state. A history entry makes the browser's Back button return to editing
+  rather than leave and lose the text.
+- **Required fields use native constraint validation,** so gaps are flagged
+  before the review. The service layer remains the authority.
+
+## 2026-12-24 — Trial applications stay editable, and edits leave a diff
+
+**Problem.** Review-before-submit doesn't help someone who spots the mistake
+afterwards. The lock protected staff from text changing under them.
+
+**Decision.** Amends 2026-07-29 (Immortal Trials) and the entry above.
+
+- **An applicant can edit until staff decide.** A visible record replaces the
+  lock: each edit adds a timeline event with a word-level diff of every changed
+  field. Resubmissions carry the same diff.
+- **The diff is stored on the comment** (`trial_comments.changes`), unfolded,
+  so both versions can be recovered. Folding long unchanged runs is display.
+- **An edit doesn't restart the review clock** or count as a revision, and it
+  isn't sent to the outbox, whose verbs are a contract with ishar-mud#2018.
+- **The form posts the status it was opened under.** If staff act meanwhile the
+  save is refused. Otherwise an edit finished after a decision would have
+  opened a new application.
