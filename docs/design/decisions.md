@@ -3134,3 +3134,19 @@ tile was a third figure, from the pre-Fated formula.
 **Notes.** `Account` and `Season` now name columns from the game's
 `fated_ranked_runs` migration, and both load on nearly every request. Deploy
 the game first: without those columns the whole site fails, not one panel.
+
+## 2026-12-24 — Trial applications get a review step
+
+**Problem.** An applicant's typos went straight to staff. The form submitted
+in one tap, and an application under review can't be edited.
+
+**Decision.** Amends 2026-07-29 (Immortal Trials).
+
+- **Review, then submit.** The form's button opens a read-only view of what
+  staff will read, in the same `.ac-kv` / `.ac-quote` markup as the
+  application page. Submitting happens only from there. Revisions use it too.
+- **It is a client-side step on the same page,** so there is still no draft
+  state. A history entry makes the browser's Back button return to editing
+  rather than leave and lose the text.
+- **Required fields use native constraint validation,** so gaps are flagged
+  before the review. The service layer remains the authority.

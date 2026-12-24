@@ -41,7 +41,7 @@
     </div>
 {% endif %}
 
-    <form id="trial-form" novalidate>
+    <form class="d-flex flex-column gap-3" id="trial-form">
         <div class="ac-panel">
             <div class="ac-panel__h">{% bi "person" %} Who you are</div>
             <label class="ac-label" for="character_name">Character name</label>
@@ -60,14 +60,14 @@
             <div class="ac-panel__h">{% bi "signpost" %} Track</div>
             <div class="ac-opts">
                 <input class="btn-check" type="radio" name="track" id="track-zoner"
-                       value="zoner" autocomplete="off"
+                       value="zoner" autocomplete="off" required
                        {% if application.track == "zoner" %}checked{% endif %}>
                 <label class="ac-opt" for="track-zoner">
                     <span class="ac-opt__mark" aria-hidden="true"></span>
                     {% bi "map" %} Zoner — zone design, quests, lore
                 </label>
                 <input class="btn-check" type="radio" name="track" id="track-coder"
-                       value="coder" autocomplete="off"
+                       value="coder" autocomplete="off" required
                        {% if application.track == "coder" %}checked{% endif %}>
                 <label class="ac-opt" for="track-coder">
                     <span class="ac-opt__mark" aria-hidden="true"></span>
@@ -100,7 +100,7 @@
                 <div class="ac-note" role="note">
                     <div class="form-check m-0">
                         <input class="form-check-input" type="checkbox" id="ack_ai_policy"
-                               name="ack_ai_policy"{% if application.ack_ai_policy %} checked{% endif %}>
+                               name="ack_ai_policy" required{% if application.ack_ai_policy %} checked{% endif %}>
                         <label class="form-check-label" for="ack_ai_policy">
                             My creative writing for the trial — room descriptions,
                             quest dialogue, lore — will be my own original work,
@@ -111,7 +111,7 @@
                 <div class="ac-note" role="note">
                     <div class="form-check m-0">
                         <input class="form-check-input" type="checkbox" id="ack_commitment"
-                               name="ack_commitment"{% if application.ack_commitment %} checked{% endif %}>
+                               name="ack_commitment" required{% if application.ack_commitment %} checked{% endif %}>
                         <label class="form-check-label" for="ack_commitment">
                             I can commit the time for a ~4-week guided project,
                             and if life gets in the way I'll communicate rather
@@ -122,54 +122,128 @@
             </div>
         </div>
 
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <button class="ac-cta ac-cta--accent" type="submit">
+                {% bi "eye" %} Review application
+            </button>
+            <a class="ac-btn" href="{% url 'trials' %}">Back to the trial page</a>
+        </div>
+    </form>
+
+    <section class="d-none flex-column gap-3" id="trial-review" aria-labelledby="review-title">
+        <div class="ac-panel">
+            <h3 class="ac-panel__h" id="review-title" tabindex="-1">{% bi "eye" %} Review before you submit</h3>
+            <p class="ac-panel__hint">
+                This is what staff will read. Once it's submitted, you can't
+                edit it unless they send it back for revision.
+            </p>
+            <dl class="ac-kv">
+                <dt>Character</dt><dd id="review-character"></dd>
+                <dt>Track</dt><dd id="review-track"></dd>
+            </dl>
+            <div class="ac-label mt-3">Project proposal</div>
+            <pre class="ac-quote" id="review-proposal"></pre>
+            <div id="review-experience-block">
+                <div class="ac-label mt-3">Experience</div>
+                <pre class="ac-quote" id="review-experience"></pre>
+            </div>
+        </div>
+
         <div class="ac-note ac-note--danger" id="form-error" hidden role="alert">
             {% bi "exclamation-triangle" %}
             <span id="form-error-text"></span>
         </div>
 
         <div class="d-flex flex-wrap gap-2 align-items-center">
-            <button class="ac-cta ac-cta--accent" type="submit" id="form-submit">
+            <button class="ac-cta ac-cta--accent" type="button" id="review-submit">
                 {% bi "send" %} {% if application %}Resubmit application{% else %}Submit application{% endif %}
             </button>
-            <a class="ac-btn" href="{% url 'trials' %}">Back to the trial page</a>
+            <button class="ac-btn" type="button" id="review-edit">
+                {% bi "pencil-square" %} Keep editing
+            </button>
         </div>
-    </form>
+    </section>
 
 </div>
 
 <script>
+    const TRACK_LABELS = { {% for value, label in tracks %}"{{ value|escapejs }}": "{{ label|escapejs }}",{% endfor %} }
     const form = document.getElementById("trial-form")
+    const review = document.getElementById("trial-review")
+    const reviewTitle = document.getElementById("review-title")
     const errorBox = document.getElementById("form-error")
     const errorText = document.getElementById("form-error-text")
-    const submitBtn = document.getElementById("form-submit")
+    const submitBtn = document.getElementById("review-submit")
 
-    form.addEventListener("submit", async (e) => {
+    function readForm() {
+        const data = new FormData(form)
+        return {
+            character_name: data.get("character_name").trim(),
+            track: data.get("track") || "",
+            proposal: data.get("proposal").trim(),
+            experience: data.get("experience").trim(),
+            ack_ai_policy: data.has("ack_ai_policy"),
+            ack_commitment: data.has("ack_commitment"),
+        }
+    }
+
+    function setStep(shown, other) {
+        other.classList.replace("d-flex", "d-none")
+        shown.classList.replace("d-none", "d-flex")
+    }
+
+    function showReview() {
+        const fields = readForm()
+        document.getElementById("review-character").textContent = fields.character_name
+        document.getElementById("review-track").textContent = TRACK_LABELS[fields.track] || ""
+        document.getElementById("review-proposal").textContent = fields.proposal
+        document.getElementById("review-experience").textContent = fields.experience
+        document.getElementById("review-experience-block").hidden = !fields.experience
+        errorBox.hidden = true
+        setStep(review, form)
+        reviewTitle.focus({preventScroll: true})
+        review.scrollIntoView()
+    }
+
+    function showForm() {
+        setStep(form, review)
+        const proposal = document.getElementById("proposal")
+        proposal.focus({preventScroll: true})
+        proposal.closest(".ac-panel").scrollIntoView()
+    }
+
+    form.addEventListener("submit", (e) => {
         e.preventDefault()
+        // A history entry makes the phone's Back button return to editing
+        // instead of leaving the page and losing the draft.
+        history.pushState({trialReview: true}, "")
+        showReview()
+    })
+
+    window.addEventListener("popstate", (e) => {
+        if (e.state && e.state.trialReview) showReview()
+        else if (review.classList.contains("d-flex")) showForm()
+    })
+
+    document.getElementById("review-edit").addEventListener("click", () => history.back())
+
+    submitBtn.addEventListener("click", async () => {
         errorBox.hidden = true
         submitBtn.disabled = true
-        const track = form.querySelector('input[name="track"]:checked')
-        const payload = {
-            character_name: document.getElementById("character_name").value,
-            track: track ? track.value : "",
-            proposal: document.getElementById("proposal").value,
-            experience: document.getElementById("experience").value,
-            ack_ai_policy: document.getElementById("ack_ai_policy").checked,
-            ack_commitment: document.getElementById("ack_commitment").checked,
-        }
         const resp = await fetch("{% url 'trial_apply_submit' %}", {
             method: "POST",
             headers: {
                 "X-CSRFToken": "{{ csrf_token }}",
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(readForm()),
         }).catch(() => null)
         const data = resp ? await resp.json().catch(() => null) : null
         if (data && data.ok) {
             window.location.assign(data.redirect || "{% url 'trial_application' %}")
             return
         }
-        errorText.textContent = (data && data.message) || "Submission failed — please try again."  // textContent: no HTML injection
+        errorText.textContent = (data && data.message) || "Submission failed — please try again."
         errorBox.hidden = false
         submitBtn.disabled = false
     })
