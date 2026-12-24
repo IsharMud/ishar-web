@@ -3149,6 +3149,8 @@ visible only to staff who opened the review queue (ishar-mud#2018).
   while the worker was being built.
 - **Internal notes still never leave the site.** Discord channel permissions
   are outside its control.
+- **The review queue's "nothing announces a new application" note is removed,**
+  with the query behind it.
 - **Old events are not replayed.** A row over a day old is posted only if it is
   the latest on an application waiting on staff.
 

@@ -23,8 +23,7 @@ it. Teach the game a new action before enqueuing it. Payloads by action:
 - rejected: {"reason"}
 - withdrawn / started: {}
 
-Rows wait as `pending` while the game has no `STAFF_DISCORD_WEBHOOK`; the review
-dashboard warns that nobody is notified while no row has ever been `done`.
+Rows wait as `pending` while the game has no `STAFF_DISCORD_WEBHOOK`.
 """
 from django.db import models
 
