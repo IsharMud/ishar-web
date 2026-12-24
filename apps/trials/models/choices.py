@@ -32,6 +32,7 @@ class TrialSyncAction(TextChoices):
 
     SUBMITTED = "submitted"
     RESUBMITTED = "resubmitted"
+    EDITED = "edited"
     COMMENT = "comment"
     REPLY = "reply"
     NEEDS_REVISION = "needs_revision"

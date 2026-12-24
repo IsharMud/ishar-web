@@ -3185,8 +3185,13 @@ visible only to staff who opened the review queue (ishar-mud#2018).
   are outside its control.
 - **The review queue's "nothing announces a new application" note is removed,**
   with the query behind it.
+- **Applicant edits are announced too,** naming the changed fields; the diff
+  stays on the review page. Amends "Trial applications stay editable" above.
+- **Applicants are limited to ten submissions, edits and replies an hour.** All
+  applications share one queue, so a flood would delay everyone else's events.
+  Withdrawing is never limited.
 - **Old events are not replayed.** A row over a day old is posted only if it is
   the latest on an application waiting on staff.
 
 **Notes.** Deploy the game before the site: a worker that does not know
-`started` would mark it `error`.
+`started` or `edited` would mark it `error`.
