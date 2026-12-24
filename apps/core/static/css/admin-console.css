@@ -1122,6 +1122,25 @@ a.ac-link--featured:visited .ac-link__name { color: var(--ac-accent); }
    warn "internal" pill in the head so the marker isn't color-alone). */
 .ac-tl--internal { border-left: 3px solid var(--ac-warn); }
 
+/* -------------------------------------------------------- text diff --- */
+/* Word-level before/after. Strikethrough and underline carry the meaning;
+   the color only reinforces it. */
+.ac-diff {
+    max-height: 20rem;
+    overflow: auto;
+    padding: .6rem .8rem;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-sm);
+    background: var(--ac-panel);
+    color: var(--ac-dim);
+    font-size: .85rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.ac-diff del, .ac-diff ins { color: var(--ac-text); border-radius: .2rem; }
+.ac-diff del { background: var(--ac-danger-wash); text-decoration: line-through; }
+.ac-diff ins { background: var(--ac-ok-wash); text-decoration: underline; }
+
 /* ------------------------------------------------------- quote body --- */
 /* Verbatim player/machine text (report bodies, pasted output): monospace on
    the deepest surface, like a captured terminal excerpt. */

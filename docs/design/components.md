@@ -301,6 +301,12 @@ timeline (warn left edge — always paired with a warn "internal" pill in the
 head so the marker isn't color-alone).
 Used: feedback detail, trial review detail. Status: **formalized.**
 
+### `.ac-diff` — word-level text diff
+Inline `<del>` / `<ins>` over dim unchanged text, pre-wrapped, scrolling past
+20rem. Strikethrough and underline carry the meaning, so it isn't color-alone.
+Segments come from `apps/trials/diff.py`. Used: trial timelines
+(`partials/trial_changes.html`). Status: **formalized.**
+
 ### `.ac-quote` — verbatim text block
 Monospace `pre` on the deepest surface with a strong left edge — for captured
 player/machine text (report bodies, help-file bodies, game excerpts). The

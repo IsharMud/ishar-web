@@ -1,5 +1,6 @@
 from django.db import models
 
+from ..diff import fold
 from .application import TrialApplication
 from .choices import TrialCommentKind
 
@@ -37,6 +38,12 @@ class TrialComment(models.Model):
     body = models.TextField(
         verbose_name="Body",
     )
+    changes = models.JSONField(
+        blank=True,
+        null=True,
+        help_text="Edits to the application: [{label, segments}] (see diff.py).",
+        verbose_name="Changes",
+    )
     created_at = models.DateTimeField(
         verbose_name="Created At",
     )
@@ -56,6 +63,13 @@ class TrialComment(models.Model):
 
     def is_system(self) -> bool:
         return self.kind == TrialCommentKind.SYSTEM
+
+    @property
+    def folded_changes(self) -> list[dict]:
+        return [
+            {"label": change["label"], "segments": fold(change["segments"])}
+            for change in self.changes or ()
+        ]
 
     @property
     def kind_icon(self) -> str:

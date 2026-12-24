@@ -166,6 +166,7 @@
                                 <span class="ac-tl__time" title="{{ comment.created_at }}">{{ comment.created_at|naturaltime }}</span>
                             </div>
                             <div class="ac-tl__text">{{ comment.body|urlize }}</div>
+{% include "partials/trial_changes.html" %}
                         </div>
                     </div>
 {% empty %}
@@ -185,7 +186,11 @@
                 <div class="d-grid gap-2" id="action-panel">
                     <div id="action-msg" class="d-none" role="status"></div>
 
-{% if application.is_needs_revision %}
+{% if application.is_submitted %}
+                    <a class="ac-btn ac-btn--accent" href="{% url 'trial_apply' %}">
+                        {% bi "pencil-square" %} Edit application
+                    </a>
+{% elif application.is_needs_revision %}
                     <a class="ac-btn ac-btn--accent" href="{% url 'trial_apply' %}">
                         {% bi "pencil-square" %} Revise application
                     </a>

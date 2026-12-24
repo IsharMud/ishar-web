@@ -3150,3 +3150,21 @@ in one tap, and an application under review can't be edited.
   rather than leave and lose the text.
 - **Required fields use native constraint validation,** so gaps are flagged
   before the review. The service layer remains the authority.
+
+## 2026-12-24 — Trial applications stay editable, and edits leave a diff
+
+**Problem.** Review-before-submit doesn't help someone who spots the mistake
+afterwards. The lock protected staff from text changing under them.
+
+**Decision.** Amends 2026-07-29 (Immortal Trials) and the entry above.
+
+- **An applicant can edit until staff decide.** A visible record replaces the
+  lock: each edit adds a timeline event with a word-level diff of every changed
+  field. Resubmissions carry the same diff.
+- **The diff is stored on the comment** (`trial_comments.changes`), unfolded,
+  so both versions can be recovered. Folding long unchanged runs is display.
+- **An edit doesn't restart the review clock** or count as a revision, and it
+  isn't sent to the outbox, whose verbs are a contract with ishar-mud#2018.
+- **The form posts the status it was opened under.** If staff act meanwhile the
+  save is refused. Otherwise an edit finished after a decision would have
+  opened a new application.

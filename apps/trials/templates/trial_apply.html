@@ -16,7 +16,7 @@
     <header class="ac-hero">
         <span class="ac-hero__badge">{% bi "pencil-square" %}</span>
         <div class="ac-hero__text">
-            <h2 class="ac-hero__title"><span id="apply">{% if application %}Revise your application{% else %}Apply for the Immortal Trial{% endif %}</span></h2>
+            <h2 class="ac-hero__title"><span id="apply">{% if application.is_submitted %}Edit your application{% elif application %}Revise your application{% else %}Apply for the Immortal Trial{% endif %}</span></h2>
             <p class="ac-hero__sub">
                 Pitch a small, guided project — about four weeks of your free
                 time. Staff aim to review within seven days.
@@ -124,7 +124,7 @@
 
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <button class="ac-cta ac-cta--accent" type="submit">
-                {% bi "eye" %} Review application
+                {% bi "eye" %} Review {% if application.is_submitted %}changes{% else %}application{% endif %}
             </button>
             <a class="ac-btn" href="{% url 'trials' %}">Back to the trial page</a>
         </div>
@@ -132,10 +132,15 @@
 
     <section class="d-none flex-column gap-3" id="trial-review" aria-labelledby="review-title">
         <div class="ac-panel">
-            <h3 class="ac-panel__h" id="review-title" tabindex="-1">{% bi "eye" %} Review before you submit</h3>
+            <h3 class="ac-panel__h" id="review-title" tabindex="-1">{% bi "eye" %} Review before you {% if application.is_submitted %}save{% else %}submit{% endif %}</h3>
             <p class="ac-panel__hint">
-                This is what staff will read. Once it's submitted, you can't
-                edit it unless they send it back for revision.
+{% if application.is_submitted %}
+                This is what staff will read. The timeline shows them what you
+                changed, and the review clock keeps running.
+{% else %}
+                This is what staff will read. You can still edit it until
+                they decide, and the timeline shows them what changed.
+{% endif %}
             </p>
             <dl class="ac-kv">
                 <dt>Character</dt><dd id="review-character"></dd>
@@ -156,7 +161,7 @@
 
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <button class="ac-cta ac-cta--accent" type="button" id="review-submit">
-                {% bi "send" %} {% if application %}Resubmit application{% else %}Submit application{% endif %}
+                {% bi "send" %} {% if application.is_submitted %}Save changes{% elif application %}Resubmit application{% else %}Submit application{% endif %}
             </button>
             <button class="ac-btn" type="button" id="review-edit">
                 {% bi "pencil-square" %} Keep editing
@@ -178,6 +183,7 @@
     function readForm() {
         const data = new FormData(form)
         return {
+            status: "{{ application.status|default:''|escapejs }}",
             character_name: data.get("character_name").trim(),
             track: data.get("track") || "",
             proposal: data.get("proposal").trim(),
