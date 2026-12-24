@@ -12,8 +12,6 @@ from ..models import (
     OPEN_STATUSES,
     TrialApplication,
     TrialStatus,
-    TrialSyncStatus,
-    TrialSyncTask,
     TrialTrack,
 )
 from ..standing import staff_levels
@@ -94,9 +92,6 @@ class TrialReviewDashboardView(EternalRequiredMixin, NeverCacheMixin, ListView):
                 levels.get(application.account_id, 0) > settings.MIN_IMMORTAL_LEVEL
             )
         context.update({
-            "notifications_live": TrialSyncTask.objects.filter(
-                status=TrialSyncStatus.DONE,
-            ).exists(),
             "tracks": TrialTrack.choices,
             "show_filters": [
                 (key, key.replace("_", " ").title()) for key in SHOW_FILTERS

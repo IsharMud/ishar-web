@@ -3168,3 +3168,25 @@ afterwards. The lock protected staff from text changing under them.
 - **The form posts the status it was opened under.** If staff act meanwhile the
   save is refused. Otherwise an edit finished after a decision would have
   opened a new application.
+
+## 2026-12-24 — Immortal Trial activity reaches the staff Discord channel
+
+**Problem.** The trial outbox had no reader, so a new application or reply was
+visible only to staff who opened the review queue (ishar-mud#2018).
+
+**Decision.** Amends 2026-11-30 (call 6).
+
+- **The game posts, not the site.** The site still holds no webhook. The game
+  drains `trial_sync_queue` once a minute into the channel behind its
+  `STAFF_DISCORD_WEBHOOK`, one embed per event, linked to the review page.
+- **Setting up a trial is now enqueued** (`started`). It was held back only
+  while the worker was being built.
+- **Internal notes still never leave the site.** Discord channel permissions
+  are outside its control.
+- **The review queue's "nothing announces a new application" note is removed,**
+  with the query behind it.
+- **Old events are not replayed.** A row over a day old is posted only if it is
+  the latest on an application waiting on staff.
+
+**Notes.** Deploy the game before the site: a worker that does not know
+`started` would mark it `error`.

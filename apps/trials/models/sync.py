@@ -7,10 +7,13 @@ host daemon to replay as a staff-Discord post. Unlike `feedback_sync_queue`
 (game/daemon-owned, frozen contract), this table is **site-owned** — this
 docstring is the source of truth for its wire contract:
 
-The daemon polls `status='pending'` rows ordered by `id`, posts one staff
-Discord embed per row, then sets `done` (or `error` + `last_error`), stamping
-`processed_at` and bumping `attempts`. Link target for application rows:
-`/trials/review/<application_id>/`. Payloads by action:
+The game (ishar-mud `rust-interop/src/trials.rs`) polls `status='pending'` rows
+ordered by `id`, posts one staff Discord embed per row, then sets `done` (or
+`error` + `last_error`), stamping `processed_at` and bumping `attempts`. A row
+over a day old is marked `done` unposted unless it is the latest on an
+application waiting on staff. It also reads `character_name`, `track`, `due_at`,
+`status` and `trial_started_at` from `trial_applications`: renaming those breaks
+it. Teach the game a new action before enqueuing it. Payloads by action:
 
 - submitted / resubmitted: {"track", "character_name", "eligible", "seasons", "remorts"}
 - comment (applicant-facing staff comment; internal comments are NEVER enqueued): {"text"}
@@ -18,11 +21,9 @@ Discord embed per row, then sets `done` (or `error` + `last_error`), stamping
 - needs_revision: {"note"}
 - accepted: {"granted": bool}   # whether immortal_level was actually written
 - rejected: {"reason"}
-- withdrawn: {}
+- withdrawn / started: {}
 
-Until the daemon-side worker ships (ishar-mud#2018), rows accumulate as
-`pending` and nobody is notified of anything: the review dashboard is the only
-place an application appears, and it says so while no row has ever been `done`.
+Rows wait as `pending` while the game has no `STAFF_DISCORD_WEBHOOK`.
 """
 from django.db import models
 
