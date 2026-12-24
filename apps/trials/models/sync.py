@@ -16,6 +16,7 @@ application waiting on staff. It also reads `character_name`, `track`, `due_at`,
 it. Teach the game a new action before enqueuing it. Payloads by action:
 
 - submitted / resubmitted: {"track", "character_name", "eligible", "seasons", "remorts"}
+- edited (applicant edit while under review): {"fields"}   # labels of what changed
 - comment (applicant-facing staff comment; internal comments are NEVER enqueued): {"text"}
 - reply (applicant reply): {"text"}
 - needs_revision: {"note"}

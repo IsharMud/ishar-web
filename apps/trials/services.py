@@ -16,6 +16,7 @@ not raise a character or grant a zone: those are done by hand in the game, and
 `start_trial` records that they were.
 """
 import logging
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -48,6 +49,7 @@ PROPOSAL_MAX = 4000
 EXPERIENCE_MAX = 4000
 COMMENT_MAX = 2000
 REASON_MAX = 255
+APPLICANT_HOURLY_MAX = 10
 
 
 # --------------------------------------------------------------------------- #
@@ -89,6 +91,23 @@ def enqueue(application, action, actor, payload=None) -> None:
         payload=payload or {},
         created_at=_now(),
     )
+
+
+def _check_applicant_pace(account) -> None:
+    """Each of these posts to the staff channel through one shared queue, so
+    an unbounded applicant could bury everyone else's. Counted per account:
+    withdrawing and reapplying doesn't reset it."""
+    recent = TrialSyncTask.objects.filter(
+        application__account=account,
+        action__in=(
+            TrialSyncAction.SUBMITTED, TrialSyncAction.EDITED, TrialSyncAction.REPLY,
+        ),
+        created_at__gt=_now() - timedelta(hours=1),
+    ).count()
+    if recent >= APPLICANT_HOURLY_MAX:
+        raise ValidationError(
+            "That's a lot of updates in one hour. Please try again later."
+        )
 
 
 def _validate_fields(data) -> dict:
@@ -156,6 +175,7 @@ def submit(account, data) -> TrialApplication:
         account=account, status__in=OPEN_STATUSES
     ).exists():
         raise ValidationError("You already have an open application.")
+    _check_applicant_pace(account)
     now = _now()
     try:
         with transaction.atomic():
@@ -226,11 +246,7 @@ def resubmit(application, account, data) -> TrialApplication:
 
 def edit(application, account, data) -> TrialApplication:
     """Applicant corrects an application still under review. The review clock
-    keeps running, and the timeline shows staff exactly what changed.
-
-    Not enqueued: the outbox contract in `models/sync.py` is the spec the
-    game-side worker is being built from (ishar-mud#2018).
-    """
+    keeps running, and the timeline shows staff exactly what changed."""
     if application.account_id != account.account_id:
         raise ValidationError("This is not your application.")
     fields = _validate_fields(data)
@@ -244,12 +260,19 @@ def edit(application, account, data) -> TrialApplication:
         changes = _changes(application, fields)
         if not changes:
             raise ValidationError("Nothing has changed since you last saved.")
+        _check_applicant_pace(account)
         for name, value in fields.items():
             setattr(application, name, value)
         application.save(update_fields=tuple(fields))
         add_system_comment(
             application, fields["character_name"], "Edited the application.",
             changes=changes,
+        )
+        enqueue(
+            application,
+            TrialSyncAction.EDITED,
+            fields["character_name"],
+            {"fields": [change["label"] for change in changes]},
         )
     return application
 
@@ -265,6 +288,9 @@ def applicant_reply(application, account, text) -> str:
         raise ValidationError("A reply cannot be empty.")
     author = _applicant_name(account)
     with transaction.atomic():
+        # Locked so parallel replies can't all pass the pace check.
+        TrialApplication.objects.select_for_update().get(pk=application.pk)
+        _check_applicant_pace(account)
         _add_comment(application, TrialCommentKind.APPLICANT, author, text)
         enqueue(application, TrialSyncAction.REPLY, author, {"text": text})
     return "Reply posted."
