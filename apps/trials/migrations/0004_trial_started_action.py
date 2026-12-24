@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("trials", "0002_trial_start"),
+        ("trials", "0003_comment_changes"),
     ]
 
     operations = [

@@ -1,0 +1,4 @@
+{% for change in comment.folded_changes %}
+<div class="ac-label mt-2">{{ change.label }}</div>
+<div class="ac-diff">{% for op, text in change.segments %}{% if op == "-" %}<del>{{ text }}</del>{% elif op == "+" %}<ins>{{ text }}</ins>{% else %}{{ text }}{% endif %}{% endfor %}</div>
+{% endfor %}

@@ -27,6 +27,7 @@ from apps.core.utils.staff import staff_name  # noqa: F401 - shared, re-exported
 from apps.core.utils.text import clean_text
 
 from . import eligibility
+from .diff import word_diff
 from .models import (
     OPEN_STATUSES,
     PROJECT_WINDOW,
@@ -57,20 +58,25 @@ def _now():
     return timezone.now()
 
 
-def _add_comment(application, kind, author, body, is_internal=False) -> TrialComment:
+def _add_comment(
+    application, kind, author, body, is_internal=False, changes=None,
+) -> TrialComment:
     return TrialComment.objects.create(
         application=application,
         kind=kind,
         is_internal=is_internal,
         author=author,
         body=body,
+        changes=changes,
         created_at=_now(),
     )
 
 
-def add_system_comment(application, actor, body) -> TrialComment:
+def add_system_comment(application, actor, body, changes=None) -> TrialComment:
     """Record a state change on the timeline (the audit trail)."""
-    return _add_comment(application, TrialCommentKind.SYSTEM, actor, body)
+    return _add_comment(
+        application, TrialCommentKind.SYSTEM, actor, body, changes=changes,
+    )
 
 
 def enqueue(application, action, actor, payload=None) -> None:
@@ -113,6 +119,22 @@ def _validate_fields(data) -> dict:
         "ack_ai_policy": True,
         "ack_commitment": True,
     }
+
+
+def _changes(application, fields) -> list[dict]:
+    """What `fields` would change on the application, as timeline diffs."""
+    changes = []
+    for name in ("character_name", "track", "proposal", "experience"):
+        before, after = getattr(application, name), fields[name]
+        if before == after:
+            continue
+        if name == "track":
+            before, after = TrialTrack(before).label, TrialTrack(after).label
+        changes.append({
+            "label": application._meta.get_field(name).verbose_name,
+            "segments": word_diff(before, after),
+        })
+    return changes
 
 
 def _applicant_name(account) -> str:
@@ -172,6 +194,7 @@ def resubmit(application, account, data) -> TrialApplication:
     if application.status != TrialStatus.NEEDS_REVISION:
         raise ValidationError("This application is not awaiting revision.")
     fields = _validate_fields(data)
+    changes = _changes(application, fields)
     now = _now()
     with transaction.atomic():
         for name, value in fields.items():
@@ -184,7 +207,8 @@ def resubmit(application, account, data) -> TrialApplication:
             *fields, "status", "submitted_at", "due_at", "revision_count",
         ))
         add_system_comment(
-            application, fields["character_name"], "Revised and resubmitted."
+            application, fields["character_name"], "Revised and resubmitted.",
+            changes=changes,
         )
         payload = {
             "track": fields["track"],
@@ -196,6 +220,36 @@ def resubmit(application, account, data) -> TrialApplication:
             TrialSyncAction.RESUBMITTED,
             fields["character_name"],
             payload,
+        )
+    return application
+
+
+def edit(application, account, data) -> TrialApplication:
+    """Applicant corrects an application still under review. The review clock
+    keeps running, and the timeline shows staff exactly what changed.
+
+    Not enqueued: the outbox contract in `models/sync.py` is the spec the
+    game-side worker is being built from (ishar-mud#2018).
+    """
+    if application.account_id != account.account_id:
+        raise ValidationError("This is not your application.")
+    fields = _validate_fields(data)
+    with transaction.atomic():
+        # Locked so a staff decision can't land between the check and the save.
+        application = TrialApplication.objects.select_for_update().get(
+            pk=application.pk
+        )
+        if not application.is_submitted():
+            raise ValidationError("This application is no longer under review.")
+        changes = _changes(application, fields)
+        if not changes:
+            raise ValidationError("Nothing has changed since you last saved.")
+        for name, value in fields.items():
+            setattr(application, name, value)
+        application.save(update_fields=tuple(fields))
+        add_system_comment(
+            application, fields["character_name"], "Edited the application.",
+            changes=changes,
         )
     return application
 
