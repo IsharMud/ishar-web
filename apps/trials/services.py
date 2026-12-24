@@ -331,11 +331,7 @@ def accept(application, actor) -> str:
 
 
 def start_trial(application, actor) -> str:
-    """Record that the in-game setup is done and start the project clock.
-
-    Deliberately not enqueued: the outbox contract in `models/sync.py` is the
-    spec the game-side worker is being built from (ishar-mud#2018).
-    """
+    """Record that the in-game setup is done and start the project clock."""
     if not application.is_accepted():
         raise ValidationError("Only an accepted application can start a trial.")
     if application.trial_started_at:
@@ -352,4 +348,5 @@ def start_trial(application, actor) -> str:
             application, actor,
             "Trial set up in the game — the four-week project clock starts now.",
         )
+        enqueue(application, TrialSyncAction.STARTED, actor)
     return f"Trial started for #{application.pk}."

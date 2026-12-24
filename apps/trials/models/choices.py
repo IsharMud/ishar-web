@@ -38,6 +38,7 @@ class TrialSyncAction(TextChoices):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
+    STARTED = "started"
 
 
 class TrialSyncStatus(TextChoices):
